@@ -1,0 +1,39 @@
+{
+  "name": "mhanalytics",
+  "version": "1.0.0",
+  "description": "A lightweight, privacy-friendly website analytics tool built on Cloudflare Workers and D1 Database.",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "wrangler pages dev .",
+    "deploy": "wrangler pages deploy .",
+    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "lint": "tsc --noEmit",
+    "test": "node scripts/run_tests.js"
+  },
+  "keywords": [
+    "analytics",
+    "cloudflare-workers",
+    "d1",
+    "serverless",
+    "privacy"
+  ],
+  "author": "masterhulab (https://github.com/masterhulab)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/masterhulab/MHAnalytics.git"
+  },
+  "homepage": "https://github.com/masterhulab/MHAnalytics#readme",
+  "bugs": {
+    "url": "https://github.com/masterhulab/MHAnalytics/issues"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "hono": "^4.11.5"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260123.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.60.0"
+  }
+}

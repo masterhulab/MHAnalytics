@@ -1,0 +1,11 @@
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+node_modules/
+.wrangler/
+dist/
+.test-dist/
+worker-site/
+seed.sql

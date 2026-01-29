@@ -1,0 +1,324 @@
+import { Context } from 'hono';
+import { AppEnv, CollectPayload, VisitRecord } from './types';
+import {
+    isBot,
+    checkOrigin,
+    parseCommaSeparated,
+    isValidUrl,
+    sanitizeUrl,
+    safeEqual,
+    dailySessionId,
+    resolveTzOffset
+} from './utils';
+
+export const FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6366F1"/><stop offset="100%" stop-color="#7C3AED"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#g)"/><rect x="7" y="17" width="4" height="8" rx="1.5" fill="#fff"/><rect x="14" y="12" width="4" height="13" rx="1.5" fill="#fff"/><rect x="21" y="7" width="4" height="18" rx="1.5" fill="#fff"/></svg>';
+const MAX_DURATION_SEC = 86400;
+export const VALID_RANGES = new Set(['24h', '7d', '30d', '3m', '6m', '1y', 'all']);
+
+export const extractApiKey = (c: Context<AppEnv>): string | null => {
+    const auth = c.req.header('Authorization');
+    if (auth) {
+        if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
+        return auth.trim();
+    }
+    const headerKey = c.req.header('X-API-Key');
+    if (headerKey) return headerKey.trim();
+    return c.req.query('key') || null;
+};
+
+export const checkApiKey = async (
+    c: Context<AppEnv>,
+    requireConfigured = false
+): Promise<'ok' | 'unconfigured' | 'unauthorized'> => {
+    const analytics = c.get('analytics');
+    const dbApiKey = await analytics.getSetting('apiKey');
+    const finalApiKey = dbApiKey || c.env.API_KEY;
+
+    if (!finalApiKey) {
+        return requireConfigured ? 'unconfigured' : 'ok';
+    }
+
+    const apiKey = extractApiKey(c);
+    if (!apiKey) return 'unauthorized';
+    return safeEqual(apiKey, finalApiKey) ? 'ok' : 'unauthorized';
+};
+
+export const validateApiKey = async (
+    c: Context<AppEnv>,
+    requireConfigured = false
+): Promise<boolean> => {
+    return (await checkApiKey(c, requireConfigured)) === 'ok';
+};
+
+export const rejectApiKeyFailure = (c: Context<AppEnv>, status: 'unconfigured' | 'unauthorized') => {
+    if (status === 'unconfigured') {
+        return c.json({
+            error: 'API key not configured. Set API_KEY in /admin or environment variables.',
+            code: 'API_KEY_NOT_CONFIGURED'
+        }, 403);
+    }
+    return c.json({ error: 'Unauthorized', code: 'UNAUTHORIZED' }, 401);
+};
+
+export const serveFavicon = (c: Context<AppEnv>) => {
+    return c.body(
+        FAVICON_SVG,
+        200,
+        { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' }
+    );
+};
+
+export const handleSetup = async (c: Context<AppEnv>) => {
+    if (!await validateApiKey(c)) {
+        return c.json({ error: 'Unauthorized' }, 401);
+    }
+    const analytics = c.get('analytics');
+    await analytics.initialize();
+    return c.json({ status: 'ok', message: 'Database initialized' });
+};
+
+const scheduleBackground = async (c: Context<AppEnv>, task: Promise<unknown>): Promise<void> => {
+    try {
+        const ctx = c.executionCtx;
+        if (ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(task);
+            return;
+        }
+    } catch {
+        // ExecutionContext is unavailable outside Cloudflare Workers runtime
+    }
+    await task;
+};
+
+const processEvent = async (c: Context<AppEnv>, data: {
+    url: string;
+    referrer?: string;
+    sessionId?: string;
+    duration?: number;
+    eventName?: string;
+    eventData?: string;
+}): Promise<Response> => {
+    const { url: rawUrl, referrer: rawReferrer, duration, eventName, eventData } = data;
+
+    if (!rawUrl) {
+        return c.json({ error: 'Missing URL' }, 400);
+    }
+
+    if (!isValidUrl(rawUrl)) {
+        return c.json({ error: 'Invalid URL' }, 400);
+    }
+    const url = sanitizeUrl(rawUrl);
+
+    const userAgent = c.req.header('User-Agent') || 'Unknown';
+    if (isBot(userAgent)) {
+        return c.json({ status: 'ignored', reason: 'bot' });
+    }
+
+    const analytics = c.get('analytics');
+    const dbSettings = await analytics.getAllSettings(true);
+
+    const ip = c.req.header('CF-Connecting-IP') || '0.0.0.0';
+    const country = c.req.header('CF-IPCountry') || 'XX';
+
+    const ignoredIps = parseCommaSeparated(dbSettings.ignoreIps || c.env.IGNORE_IPS || '');
+    if (ignoredIps.includes(ip)) {
+        return c.json({ status: 'ignored', reason: 'ip' });
+    }
+
+    let domain = '';
+    try {
+        const u = new URL(url);
+        domain = u.hostname;
+
+        const ignoredPaths = parseCommaSeparated(dbSettings.ignorePaths || c.env.IGNORE_PATHS || '');
+        if (ignoredPaths.some(p => u.pathname.startsWith(p))) {
+            return c.json({ status: 'ignored', reason: 'path' });
+        }
+    } catch {
+        domain = 'unknown';
+    }
+
+    const tzOffset = resolveTzOffset(dbSettings.tzOffset, c.env.TZ_OFFSET);
+    const sessionId = await dailySessionId(ip, userAgent, tzOffset);
+
+    if (typeof duration === 'number' && Number.isFinite(duration) && duration > 0 && !eventName) {
+        const clamped = Math.min(Math.round(duration), MAX_DURATION_SEC);
+        await scheduleBackground(
+            c,
+            analytics.updateDuration(sessionId, url, clamped)
+                .catch(err => console.error('[Duration Update Error]', err))
+        );
+        return c.json({ status: 'ok' }, 202);
+    }
+
+    const referrer = rawReferrer ? sanitizeUrl(rawReferrer) : '';
+    const clampedDuration = (typeof duration === 'number' && Number.isFinite(duration) && duration > 0)
+        ? Math.min(Math.round(duration), MAX_DURATION_SEC)
+        : undefined;
+
+    const visitData: VisitRecord = {
+        url,
+        referrer,
+        user_agent: userAgent,
+        ip,
+        country,
+        domain,
+        session_id: sessionId,
+        duration: clampedDuration,
+        event_name: eventName ? String(eventName).slice(0, 64) : undefined,
+        event_data: eventData ? String(eventData).slice(0, 1024) : undefined
+    };
+
+    try {
+        let hasCtx = false;
+        try {
+            const ctx = c.executionCtx;
+            if (ctx && typeof ctx.waitUntil === 'function') {
+                ctx.waitUntil(
+                    analytics.recordVisit(visitData).catch(err => console.error('[Async Ingest Error]', err))
+                );
+                hasCtx = true;
+            }
+        } catch {
+            // Fall back to awaited insert outside Workers ExecutionContext
+        }
+        if (hasCtx) {
+            return c.json({ status: 'ok' }, 202);
+        }
+        await analytics.recordVisit(visitData);
+        return c.json({ status: 'ok' }, 201);
+    } catch (e: unknown) {
+        console.error('Ingest Error:', e);
+        return c.json({ error: 'Ingest Failed' }, 500);
+    }
+};
+
+const enforceOrigin = async (c: Context<AppEnv>): Promise<Response | null> => {
+    const analytics = c.get('analytics');
+    const dbSettings = await analytics.getAllSettings(true);
+    const configured = dbSettings.allowedOrigins || c.env.ALLOWED_ORIGINS || '';
+    const allowedRaw = configured.trim();
+    if (allowedRaw === '') return null;
+
+    const allowedOrigins = parseCommaSeparated(allowedRaw);
+    if (allowedOrigins.includes('*') || allowedOrigins.length === 0) return null;
+
+    let requestOrigin = c.req.header('Origin');
+    if (!requestOrigin) {
+        const referer = c.req.header('Referer');
+        if (referer) {
+            try { requestOrigin = new URL(referer).origin; } catch {}
+        }
+    }
+
+    if (!requestOrigin) return null;
+    if (!checkOrigin(requestOrigin, allowedOrigins)) {
+        return c.json({ status: 'ignored', reason: 'origin_mismatch' }, 403);
+    }
+    return null;
+};
+
+export const handleCollectGet = async (c: Context<AppEnv>) => {
+    const blocked = await enforceOrigin(c);
+    if (blocked) return blocked;
+
+    const rawDuration = c.req.query('d');
+    const parsedDuration = rawDuration ? Number(rawDuration) : undefined;
+    return processEvent(c, {
+        url: c.req.query('u') || c.req.query('url') || '',
+        referrer: c.req.query('r') || c.req.query('referrer') || '',
+        sessionId: c.req.query('s') || c.req.query('sessionId'),
+        duration: Number.isFinite(parsedDuration) ? parsedDuration : undefined,
+        eventName: c.req.query('e') || undefined,
+        eventData: c.req.query('ed') || undefined
+    });
+};
+
+export const handleCollectPost = async (c: Context<AppEnv>) => {
+    const blocked = await enforceOrigin(c);
+    if (blocked) return blocked;
+
+    let payload: CollectPayload;
+    try {
+        payload = await c.req.json();
+    } catch {
+        try {
+            const text = await c.req.text();
+            payload = JSON.parse(text);
+        } catch {
+            return c.json({ error: 'Invalid JSON' }, 400);
+        }
+    }
+
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return c.json({ error: 'Invalid JSON' }, 400);
+    }
+
+    return processEvent(c, {
+        url: payload.url,
+        referrer: payload.referrer,
+        sessionId: payload.sessionId,
+        duration: typeof payload.duration === 'number' ? payload.duration : undefined,
+        eventName: payload.eventName,
+        eventData: payload.eventData
+    });
+};
+
+export const handleStats = async (c: Context<AppEnv>) => {
+    if (!await validateApiKey(c)) {
+        return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const rawRange = c.req.query('range') || '24h';
+    const range = VALID_RANGES.has(rawRange) ? rawRange : '24h';
+    const domain = c.req.query('domain');
+    const analytics = c.get('analytics');
+
+    let dbTz: string | null = null;
+    try {
+        dbTz = await analytics.getSetting('tzOffset');
+    } catch {}
+    const tzOffset = resolveTzOffset(dbTz, c.env.TZ_OFFSET);
+
+    try {
+        const data = await analytics.getDashboardStats(range, domain, tzOffset);
+        return c.json(data);
+    } catch (e: unknown) {
+        console.error('Stats Error:', e);
+        return c.json({ error: 'Stats Failed' }, 500);
+    }
+};
+
+export const handlePublicCounts = async (c: Context<AppEnv>) => {
+    const rawUrl = c.req.query('url');
+    if (!rawUrl) {
+        return c.json({ error: 'Missing URL' }, 400);
+    }
+
+    if (!isValidUrl(rawUrl)) {
+        return c.json({ error: 'Invalid URL' }, 400);
+    }
+    const url = sanitizeUrl(rawUrl);
+
+    let domain = '';
+    try {
+        domain = new URL(url).hostname;
+    } catch {
+        return c.json({ error: 'Invalid URL' }, 400);
+    }
+
+    const analytics = c.get('analytics');
+    let dbTz: string | null = null;
+    try {
+        dbTz = await analytics.getSetting('tzOffset');
+    } catch {}
+    const tzOffset = resolveTzOffset(dbTz, c.env.TZ_OFFSET);
+
+    try {
+        const counts = await analytics.getPublicCounts(domain, url, tzOffset);
+        return c.json(counts, 200, { 'Cache-Control': 'public, max-age=30, s-maxage=60' });
+    } catch (e: unknown) {
+        console.error('Counts Error:', e);
+        return c.json({ error: 'Counts Failed' }, 500);
+    }
+};
