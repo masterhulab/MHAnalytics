@@ -313,4 +313,20 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
         }, env);
         assert.equal(originRes.status, 403);
     });
+
+    it('serves valid client tracker script at /tracker.js and /main.js', async () => {
+        const env = makeEnv(db);
+        const trackerRes = await app.request('http://localhost/tracker.js', {}, env);
+        assert.equal(trackerRes.status, 200);
+        const trackerJs = await trackerRes.text();
+        assert.ok(trackerJs.includes("AUTO_API_DOMAIN = 'http://localhost'"));
+        assert.ok(trackerJs.includes("'/api/event'"));
+        assert.ok(trackerJs.includes('reportDuration'));
+        assert.ok(trackerJs.includes("eventData !== null && typeof eventData === 'object'"));
+        assert.doesNotThrow(() => new Function(trackerJs));
+
+        const mainJsRes = await app.request('http://localhost/main.js', {}, env);
+        assert.equal(mainJsRes.status, 200);
+        assert.equal(await mainJsRes.text(), trackerJs);
+    });
 });

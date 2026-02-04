@@ -4,6 +4,7 @@ import { AppEnv } from './types';
 import { checkOrigin, parseCommaSeparated } from './utils';
 import { AnalyticsService } from './analytics';
 import {
+    serveTracker,
     serveFavicon,
     handleSetup,
     handleCollectGet,
@@ -70,6 +71,8 @@ app.use('/*', async (c, next) => {
     return corsMiddleware(c, next);
 });
 
+app.get('/tracker.js', serveTracker);
+app.get('/main.js', serveTracker);
 app.get('/favicon.ico', serveFavicon);
 app.get('/setup', handleSetup);
 app.get('/api/event', handleCollectGet);

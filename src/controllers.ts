@@ -1,4 +1,5 @@
 import { Context } from 'hono';
+import { trackerScript } from './tracker';
 import { AppEnv, CollectPayload, VisitRecord } from './types';
 import {
     isBot,
@@ -58,6 +59,16 @@ export const rejectApiKeyFailure = (c: Context<AppEnv>, status: 'unconfigured' |
         }, 403);
     }
     return c.json({ error: 'Unauthorized', code: 'UNAUTHORIZED' }, 401);
+};
+
+export const serveTracker = (c: Context<AppEnv>) => {
+    const origin = new URL(c.req.url).origin;
+    const script = trackerScript.replace('{{AUTO_API_DOMAIN}}', origin);
+
+    return c.body(script, 200, {
+        'Content-Type': 'application/javascript; charset=utf-8',
+        'Cache-Control': 'public, max-age=1800, s-maxage=1800'
+    });
 };
 
 export const serveFavicon = (c: Context<AppEnv>) => {
