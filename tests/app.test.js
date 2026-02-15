@@ -329,4 +329,51 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
         assert.equal(mainJsRes.status, 200);
         assert.equal(await mainJsRes.text(), trackerJs);
     });
+
+    it('renders safe dashboard SSR HTML, valid client scripts, and compact icons', async () => {
+        const svc = new analyticsMod.AnalyticsService(db);
+        await svc.setSetting('customXss', '</script><script>alert(2)</script>');
+        const env = makeEnv(db, {
+            API_KEY: 'super-secret-do-not-leak',
+            SITE_NAME: '<script>alert(1)</script>Analytics\\test',
+            AUTHOR_NAME: '<b>author</b>'
+        });
+
+        const dashRes = await app.request('http://localhost/', {}, env);
+        assert.equal(dashRes.status, 200);
+        assert.equal(dashRes.headers.get('Cache-Control'), 'no-cache');
+        const dashHtml = await dashRes.text();
+        assert.equal(dashHtml.includes('super-secret-do-not-leak'), false);
+        assert.equal(dashHtml.includes('<script>alert(1)</script>'), false);
+        assert.equal(dashHtml.includes('</script><script>alert(2)</script>'), false);
+        assert.ok(dashHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;Analytics\\test'));
+        assert.equal(dashHtml.includes('|x|'), false);
+        assert.ok(dashHtml.includes('.ios-card'));
+        assert.ok(dashHtml.includes('#loadingOverlay.hidden { display: none; }'));
+        assert.ok(dashHtml.includes('<div id="dashboardContent" class="hidden'));
+        assert.equal(dashHtml.includes('.hidden { display: none !important; }'), false);
+        assert.ok(dashHtml.includes('data-i18n="authKeyHint"'));
+        assert.equal(dashHtml.includes('user-scalable=no'), false);
+        assert.ok(dashHtml.includes('role="img"'));
+
+        const iconsMatch = dashHtml.match(/const Icons = (\{.*?\});/s);
+        assert.ok(iconsMatch && iconsMatch[1].length < 10000, 'Serialized client icons should stay compact');
+
+        const dashScripts = [...dashHtml.matchAll(/<script(?:\s+[^>]*)?>([\s\S]*?)<\/script>/gi)]
+            .map((m) => m[1].trim())
+            .filter(Boolean);
+        assert.ok(dashScripts.length >= 2);
+        dashScripts.forEach((code) => assert.doesNotThrow(() => new Function(code)));
+
+        const mainDashScript = dashScripts.find((s) => s.includes('function getSourceIcon'));
+        assert.ok(mainDashScript);
+        const evalIcons = new Function(
+            mainDashScript.replace(/\n\s*init\(\);\s*$/, '\nreturn { getSourceIcon, Icons };')
+        )();
+        assert.equal(evalIcons.getSourceIcon('Direct'), evalIcons.Icons.ui.direct);
+        assert.equal(evalIcons.getSourceIcon('example.com'), evalIcons.Icons.ui.referral);
+        assert.equal(evalIcons.getSourceIcon('Twitter / X'), evalIcons.Icons.ui.social);
+        assert.equal(evalIcons.getSourceIcon('x.com'), evalIcons.Icons.ui.social);
+        assert.equal(evalIcons.getSourceIcon('Google'), evalIcons.Icons.ui.search);
+    });
 });

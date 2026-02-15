@@ -1,9 +1,10 @@
-import { Hono } from 'hono';
+import { Hono, Context, Next } from 'hono';
 import { cors } from 'hono/cors';
 import { AppEnv } from './types';
 import { checkOrigin, parseCommaSeparated } from './utils';
 import { AnalyticsService } from './analytics';
 import {
+    handleDashboard,
     serveTracker,
     serveFavicon,
     handleSetup,
@@ -71,6 +72,14 @@ app.use('/*', async (c, next) => {
     return corsMiddleware(c, next);
 });
 
+const noCache = async (c: Context<AppEnv>, next: Next) => {
+    await next();
+    if (c.req.method === 'GET' && c.res.status === 200) {
+        c.header('Cache-Control', 'no-cache');
+    }
+};
+
+app.get('/', noCache, handleDashboard);
 app.get('/tracker.js', serveTracker);
 app.get('/main.js', serveTracker);
 app.get('/favicon.ico', serveFavicon);

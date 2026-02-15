@@ -1,10 +1,12 @@
 import { Context } from 'hono';
 import { trackerScript } from './tracker';
+import { getDashboardHtml } from './dashboard';
 import { AppEnv, CollectPayload, VisitRecord } from './types';
 import {
     isBot,
     checkOrigin,
     parseCommaSeparated,
+    escapeHtml,
     isValidUrl,
     sanitizeUrl,
     safeEqual,
@@ -59,6 +61,27 @@ export const rejectApiKeyFailure = (c: Context<AppEnv>, status: 'unconfigured' |
         }, 403);
     }
     return c.json({ error: 'Unauthorized', code: 'UNAUTHORIZED' }, 401);
+};
+
+export const handleDashboard = async (c: Context<AppEnv>) => {
+    const analytics = c.get('analytics');
+    const dbSettings = await analytics.getAllSettings();
+
+    const siteName = escapeHtml(dbSettings.siteName || c.env.SITE_NAME || 'MHAnalytics');
+    const authorName = escapeHtml(dbSettings.authorName || c.env.AUTHOR_NAME || 'masterhulab');
+
+    const { apiKey: _stripped, ...safeSettings } = dbSettings;
+
+    const html = getDashboardHtml({
+        appTitle: siteName,
+        authorName,
+        faviconSvg: FAVICON_SVG,
+        startYear: 2026,
+        requireAuth: !!(dbSettings.apiKey || c.env.API_KEY),
+        settings: safeSettings
+    });
+
+    return c.html(html);
 };
 
 export const serveTracker = (c: Context<AppEnv>) => {
