@@ -14,42 +14,45 @@ function createMockD1() {
 
     const normalize = (v) => (v === undefined ? null : v);
 
-    const makeStatement = (sql, params = []) => ({
-        _sql: sql,
-        _params: params,
-        bind(...args) {
-            return makeStatement(sql, args.map(normalize));
-        },
-        async first(colName) {
-            const s = sqlite.prepare(sql);
-            const row = s.get(...params) || null;
-            if (!row) return null;
-            const plain = { ...row };
-            return colName ? plain[colName] : plain;
-        },
-        async all() {
-            const s = sqlite.prepare(sql);
-            const rows = s.all(...params).map((r) => ({ ...r }));
-            return { results: rows, success: true, meta: { changes: 0 } };
-        },
-        async run() {
-            const trimmed = sql.trim().toUpperCase();
-            if (trimmed.startsWith('CREATE') || trimmed.startsWith('ALTER') || trimmed.startsWith('PRAGMA')) {
-                sqlite.exec(sql);
-                return { results: [], success: true, meta: { changes: 0 } };
-            }
-            const s = sqlite.prepare(sql);
-            const info = s.run(...params);
-            return {
-                results: [],
-                success: true,
-                meta: {
-                    changes: Number(info.changes || 0),
-                    last_row_id: Number(info.lastInsertRowid || 0)
+    const makeStatement = (sql, params = []) => {
+        const stmtObj = {
+            _sql: sql,
+            _params: params,
+            bind(...args) {
+                return makeStatement(sql, args.map(normalize));
+            },
+            async first(colName) {
+                const s = sqlite.prepare(sql);
+                const row = s.get(...params) || null;
+                if (!row) return null;
+                const plain = { ...row };
+                return colName ? plain[colName] : plain;
+            },
+            async all() {
+                const s = sqlite.prepare(sql);
+                const rows = s.all(...params).map((r) => ({ ...r }));
+                return { results: rows, success: true, meta: { changes: 0 } };
+            },
+            async run() {
+                const trimmed = sql.trim().toUpperCase();
+                if (trimmed.startsWith('CREATE') || trimmed.startsWith('ALTER') || trimmed.startsWith('PRAGMA')) {
+                    sqlite.exec(sql);
+                    return { results: [], success: true, meta: { changes: 0 } };
                 }
-            };
-        }
-    });
+                const s = sqlite.prepare(sql);
+                const info = s.run(...params);
+                return {
+                    results: [],
+                    success: true,
+                    meta: {
+                        changes: Number(info.changes || 0),
+                        last_row_id: Number(info.lastInsertRowid || 0)
+                    }
+                };
+            }
+        };
+        return stmtObj;
+    };
 
     return {
         sqlite,
@@ -105,6 +108,7 @@ describe('utils', () => {
     it('sanitizes sensitive query params and clamps long URLs', () => {
         const cleaned = utils.sanitizeUrl('https://example.com/path?token=abc&jwt=xyz&page=2');
         assert.equal(cleaned, 'https://example.com/path?page=2');
+
         const longUrl = 'https://example.com/' + 'a'.repeat(3000);
         assert.equal(utils.sanitizeUrl(longUrl).length, utils.MAX_URL_LENGTH);
     });
@@ -129,7 +133,7 @@ describe('utils', () => {
     });
 });
 
-describe('D1 schema, migrations, ingestion, and core endpoints', () => {
+describe('D1 schema, migrations, ingestion, and stats', () => {
     let db;
 
     beforeEach(() => {
@@ -138,21 +142,10 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
         analyticsMod.invalidateDomainsCache();
     });
 
-    it('initializes cleanly from schema.sql and serves setup/favicon', async () => {
+    it('initializes cleanly from schema.sql', async () => {
         const schemaSql = fs.readFileSync(path.resolve(__dirname, '../schema.sql'), 'utf8');
         await db.exec(schemaSql);
-        const env = makeEnv(db, { API_KEY: 'core-key' });
-
-        const favRes = await app.request('http://localhost/favicon.ico', {}, env);
-        assert.equal(favRes.status, 200);
-        assert.ok((favRes.headers.get('Content-Type') || '').includes('image/svg+xml'));
-
-        const unauthSetup = await app.request('http://localhost/setup', {}, env);
-        assert.equal(unauthSetup.status, 401);
-        const okSetup = await app.request('http://localhost/setup', {
-            headers: { 'Authorization': 'Bearer core-key' }
-        }, env);
-        assert.equal(okSetup.status, 200);
+        const env = makeEnv(db);
 
         const res = await app.request('http://localhost/api/event', {
             method: 'POST',
@@ -164,6 +157,7 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
             },
             body: JSON.stringify({ url: 'https://example.com/' })
         }, env);
+
         assert.equal(res.status, 201);
         const count = await db.prepare('SELECT COUNT(*) as c FROM visits').first('c');
         assert.equal(count, 1);
@@ -206,7 +200,7 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
         assert.equal(row.event_name, 'load');
     });
 
-    it('updates duration cleanly and supports GET/text-plain/custom events', async () => {
+    it('updates duration on existing visit without inflating PV or zeroing bounceRate', async () => {
         const schemaSql = fs.readFileSync(path.resolve(__dirname, '../schema.sql'), 'utf8');
         await db.exec(schemaSql);
         const env = makeEnv(db);
@@ -231,21 +225,30 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
         }, env);
         assert.equal(durRes.status, 202);
 
-        const getRes = await app.request(
-            'http://localhost/api/event?u=' + encodeURIComponent('https://example.com/get'),
-            { headers: { 'User-Agent': 'Chrome/120.0.0.0', 'CF-Connecting-IP': '2.2.2.2' } },
-            env
-        );
-        assert.equal(getRes.status, 201);
-
-        const textBeacon = await app.request('http://localhost/api/event', {
+        const directRes = await app.request('http://localhost/api/event', {
             method: 'POST',
-            headers: { 'Content-Type': 'text/plain', 'User-Agent': 'Chrome/120.0.0.0', 'CF-Connecting-IP': '2.2.2.3' },
-            body: JSON.stringify({ url: 'https://example.com/beacon', eventName: 'signup', eventData: '{"plan":"pro"}' })
+            headers: {
+                'Content-Type': 'application/json',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0',
+                'CF-Connecting-IP': '203.0.113.11',
+                'CF-IPCountry': 'US'
+            },
+            body: JSON.stringify({ url: 'https://example.com/direct' })
         }, env);
-        assert.equal(textBeacon.status, 201);
+        assert.equal(directRes.status, 201);
 
-        const statsRes = await app.request('http://localhost/api/stats?range=all&domain=example.com', {}, env);
+        const customEvtRes = await app.request('http://localhost/api/event', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+                url: 'https://example.com/post',
+                eventName: 'signup',
+                eventData: '{"plan":"pro"}'
+            })
+        }, env);
+        assert.equal(customEvtRes.status, 201);
+
+        const statsRes = await app.request('http://localhost/api/stats?range=all', {}, env);
         assert.equal(statsRes.status, 200);
         const stats = await statsRes.json();
 
@@ -255,10 +258,17 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
         assert.equal(stats.summary.avgDuration, 45);
         assert.ok(stats.topSources.some((s) => s.key === 'Google' && s.count === 1));
         assert.ok(stats.topSources.some((s) => s.key === 'Direct' && s.count === 1));
-        assert.deepEqual(stats.domains, ['example.com']);
+        assert.ok(stats.topOS.some((s) => s.key === 'Ubuntu'));
+        assert.ok(stats.topBrowsers.some((s) => s.key === 'Firefox'));
 
         const storedEvents = await db.prepare("SELECT COUNT(*) as c FROM visits WHERE event_name = 'signup'").first('c');
         assert.equal(storedEvents, 1);
+
+        const infoRes = await app.request('http://localhost/api/info?url=' + encodeURIComponent('https://example.com/post'), {}, env);
+        assert.equal(infoRes.status, 200);
+        const info = await infoRes.json();
+        assert.equal(info.page.pv, 1);
+        assert.equal(info.site.uv, 2);
 
         for (const badBody of ['null', '[]', '"str"']) {
             const badRes = await app.request('http://localhost/api/event', {
@@ -268,12 +278,6 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
             }, env);
             assert.equal(badRes.status, 400);
         }
-
-        const infoRes = await app.request('http://localhost/api/info?url=' + encodeURIComponent('https://example.com/post'), {}, env);
-        assert.equal(infoRes.status, 200);
-        const info = await infoRes.json();
-        assert.equal(info.page.pv, 1);
-        assert.equal(info.site.uv, 2);
     });
 
     it('filters bots, ignored IPs, ignored paths, and disallowed origins', async () => {
@@ -313,24 +317,92 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
         }, env);
         assert.equal(originRes.status, 403);
     });
+});
 
-    it('serves valid client tracker script at /tracker.js and /main.js', async () => {
-        const env = makeEnv(db);
-        const trackerRes = await app.request('http://localhost/tracker.js', {}, env);
-        assert.equal(trackerRes.status, 200);
-        const trackerJs = await trackerRes.text();
-        assert.ok(trackerJs.includes("AUTO_API_DOMAIN = 'http://localhost'"));
-        assert.ok(trackerJs.includes("'/api/event'"));
-        assert.ok(trackerJs.includes('reportDuration'));
-        assert.ok(trackerJs.includes("eventData !== null && typeof eventData === 'object'"));
-        assert.doesNotThrow(() => new Function(trackerJs));
+describe('Auth, Admin APIs, CSV injection defense, and SSR HTML/JS', () => {
+    let db;
 
-        const mainJsRes = await app.request('http://localhost/main.js', {}, env);
-        assert.equal(mainJsRes.status, 200);
-        assert.equal(await mainJsRes.text(), trackerJs);
+    beforeEach(async () => {
+        db = createMockD1();
+        const schemaSql = fs.readFileSync(path.resolve(__dirname, '../schema.sql'), 'utf8');
+        await db.exec(schemaSql);
+        analyticsMod.invalidateSettingsCache();
+        analyticsMod.invalidateDomainsCache();
     });
 
-    it('renders safe dashboard SSR HTML, valid client scripts, and compact icons', async () => {
+    it('blocks destructive/export admin endpoints when API_KEY is not configured', async () => {
+        const env = makeEnv(db);
+
+        for (const [method, url] of [
+            ['POST', 'http://localhost/api/admin/clearData'],
+            ['POST', 'http://localhost/api/admin/cleanOldData'],
+            ['GET', 'http://localhost/api/admin/export'],
+            ['POST', 'http://localhost/api/admin/optimize']
+        ]) {
+            const res = await app.request(url, { method }, env);
+            assert.equal(res.status, 403, `${method} ${url} should return 403 when unconfigured`);
+            const errBody = await res.json();
+            assert.equal(errBody.code, 'API_KEY_NOT_CONFIGURED');
+        }
+
+        const delUnconfigured = await app.request('http://localhost/api/admin/settings/siteName', {
+            method: 'DELETE'
+        }, env);
+        assert.equal(delUnconfigured.status, 200);
+
+        const setupRes = await app.request('http://localhost/api/admin/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ apiKey: 'initial-secret', siteName: 'MySite' })
+        }, env);
+        assert.equal(setupRes.status, 200);
+
+        const lockedStats = await app.request('http://localhost/api/stats', {}, env);
+        assert.equal(lockedStats.status, 401);
+
+        const okBearer = await app.request('http://localhost/api/stats', {
+            headers: { 'Authorization': 'Bearer initial-secret' }
+        }, env);
+        assert.equal(okBearer.status, 200);
+
+        const okHeader = await app.request('http://localhost/api/stats', {
+            headers: { 'X-API-Key': 'initial-secret' }
+        }, env);
+        assert.equal(okHeader.status, 200);
+    });
+
+    it('enforces minimum retention, sanitizes export range, and blocks CSV formulas', async () => {
+        const env = makeEnv(db, { API_KEY: 'top-secret' });
+        await db.prepare(
+            `INSERT INTO visits (url, referrer, user_agent, ip, country, domain, session_id, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind('=CMD|calc!A0', 'https://ref.com', 'Chrome', '1.1.1.1', 'US', 'example.com', 's1', '2020-01-01 00:00:00').run();
+        await db.prepare(
+            `INSERT INTO visits (url, referrer, user_agent, ip, country, domain, session_id, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+        ).bind('+SUM(1,2)', '=HYPERLINK("http://evil")', 'Chrome', '1.1.1.2', 'US', 'example.com', 's2').run();
+
+        const exportRes = await app.request('http://localhost/api/admin/export?range=evil%22&format=csv', {
+            headers: { 'Authorization': 'Bearer top-secret' }
+        }, env);
+        assert.equal(exportRes.status, 200);
+        assert.equal(exportRes.headers.get('Content-Disposition'), 'attachment; filename="mhanalytics-export-30d.csv"');
+        const csvBytes = new Uint8Array(await exportRes.arrayBuffer());
+        assert.deepEqual(Array.from(csvBytes.slice(0, 3)), [0xEF, 0xBB, 0xBF]);
+        const csv = Buffer.from(csvBytes).toString('utf8');
+        assert.ok(csv.includes('"\'+SUM(1,2)"'));
+        assert.ok(csv.includes('"\'=HYPERLINK(""http://evil"")"'));
+
+        const cleanRes = await app.request('http://localhost/api/admin/cleanOldData', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer top-secret', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ days: 1 })
+        }, env);
+        assert.equal(cleanRes.status, 200);
+        const cleanBody = await cleanRes.json();
+        assert.equal(cleanBody.cleanedOlderThanDays, 7);
+        assert.equal(cleanBody.deletedRows, 1);
+    });
+
+    it('renders safe SSR HTML, valid client scripts, and compact serialized icons', async () => {
         const svc = new analyticsMod.AnalyticsService(db);
         await svc.setSetting('customXss', '</script><script>alert(2)</script>');
         const env = makeEnv(db, {
@@ -355,6 +427,8 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
         assert.ok(dashHtml.includes('data-i18n="authKeyHint"'));
         assert.equal(dashHtml.includes('user-scalable=no'), false);
         assert.ok(dashHtml.includes('role="img"'));
+        assert.ok(dashHtml.includes('sticky top-0 z-50'));
+        assert.ok(dashHtml.includes('new AbortController()'));
 
         const iconsMatch = dashHtml.match(/const Icons = (\{.*?\});/s);
         assert.ok(iconsMatch && iconsMatch[1].length < 10000, 'Serialized client icons should stay compact');
@@ -375,5 +449,122 @@ describe('D1 schema, migrations, ingestion, and core endpoints', () => {
         assert.equal(evalIcons.getSourceIcon('Twitter / X'), evalIcons.Icons.ui.social);
         assert.equal(evalIcons.getSourceIcon('x.com'), evalIcons.Icons.ui.social);
         assert.equal(evalIcons.getSourceIcon('Google'), evalIcons.Icons.ui.search);
+
+        const adminRes = await app.request('http://localhost/admin', {}, env);
+        assert.equal(adminRes.status, 200);
+        assert.equal(adminRes.headers.get('Cache-Control'), 'no-cache');
+        const adminHtml = await adminRes.text();
+        assert.equal(adminHtml.includes('<script>alert(1)</script>'), false);
+        assert.equal(adminHtml.includes('user-scalable=no'), false);
+        assert.ok(adminHtml.includes('onsubmit="return false;"'));
+        assert.ok(adminHtml.includes('toggleAdminTheme()'));
+        assert.ok(adminHtml.includes('overflow-x: clip;'));
+        assert.ok(adminHtml.includes('.toast-error .toast-content span:first-child'));
+        assert.ok(adminHtml.includes('noVariables'));
+        const sidebarBaseIdx = adminHtml.indexOf('.sidebar {\n');
+        const sidebarHideIdx = adminHtml.indexOf('.sidebar { display: none; }');
+        assert.ok(sidebarBaseIdx > 0 && sidebarHideIdx > sidebarBaseIdx, 'mobile .sidebar hide rule must follow base .sidebar');
+
+        const adminScripts = [...adminHtml.matchAll(/<script(?:\s+[^>]*)?>([\s\S]*?)<\/script>/gi)]
+            .map((m) => m[1].trim())
+            .filter(Boolean);
+        assert.ok(adminScripts.length >= 2);
+        adminScripts.forEach((code) => assert.doesNotThrow(() => new Function(code)));
+
+        const trackerRes = await app.request('http://localhost/tracker.js', {}, env);
+        assert.equal(trackerRes.status, 200);
+        const trackerJs = await trackerRes.text();
+        assert.ok(trackerJs.includes("AUTO_API_DOMAIN = 'http://localhost'"));
+        assert.ok(trackerJs.includes("'/api/event'"));
+        assert.ok(trackerJs.includes('reportDuration'));
+        assert.ok(trackerJs.includes("eventData !== null && typeof eventData === 'object'"));
+        assert.doesNotThrow(() => new Function(trackerJs));
+
+        const mainJsRes = await app.request('http://localhost/main.js', {}, env);
+        assert.equal(mainJsRes.status, 200);
+        assert.equal(await mainJsRes.text(), trackerJs);
+    });
+
+    it('supports GET/text-plain beacons, custom events, favicon, setup, and admin CRUD', async () => {
+        const env = makeEnv(db, { API_KEY: 'admin-key' });
+
+        const favRes = await app.request('http://localhost/favicon.ico', {}, env);
+        assert.equal(favRes.status, 200);
+        assert.ok((favRes.headers.get('Content-Type') || '').includes('image/svg+xml'));
+        const favSvg = await favRes.text();
+        assert.ok(favSvg.includes('<rect') && !favSvg.includes('📊'));
+
+        const unauthSetup = await app.request('http://localhost/setup', {}, env);
+        assert.equal(unauthSetup.status, 401);
+        const okSetup = await app.request('http://localhost/setup', {
+            headers: { 'Authorization': 'Bearer admin-key' }
+        }, env);
+        assert.equal(okSetup.status, 200);
+
+        const getCollect = await app.request(
+            'http://localhost/api/event?u=' + encodeURIComponent('https://example.com/get') + '&r=' + encodeURIComponent('https://github.com/'),
+            { headers: { 'User-Agent': 'Chrome/120.0.0.0', 'CF-Connecting-IP': '2.2.2.2' } },
+            env
+        );
+        assert.equal(getCollect.status, 201);
+
+        const textBeacon = await app.request('http://localhost/api/event', {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain', 'User-Agent': 'Chrome/120.0.0.0', 'CF-Connecting-IP': '2.2.2.3' },
+            body: JSON.stringify({ url: 'https://example.com/beacon', eventName: 'signup', eventData: '{"plan":"pro"}' })
+        }, env);
+        assert.equal(textBeacon.status, 201);
+
+        const badJson = await app.request('http://localhost/api/admin/settings', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer admin-key', 'Content-Type': 'application/json' },
+            body: '{bad'
+        }, env);
+        assert.equal(badJson.status, 400);
+
+        const saveMasked = await app.request('http://localhost/api/admin/settings', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer admin-key', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ apiKey: '********', customVar: 'hello', tzOffset: '99', __proto__: 'ignored' })
+        }, env);
+        assert.equal(saveMasked.status, 200);
+
+        const settingsRes = await app.request('http://localhost/api/admin/settings', {
+            headers: { 'Authorization': 'Bearer admin-key' }
+        }, env);
+        assert.equal(settingsRes.status, 200);
+        const settingsJson = await settingsRes.json();
+        assert.equal(settingsJson.apiKey, '********');
+        assert.equal(settingsJson._hasApiKey, true);
+        assert.equal(settingsJson.customVar, 'hello');
+        assert.equal(settingsJson.tzOffset, '14');
+
+        const exportJson = await app.request('http://localhost/api/admin/export?range=all&format=json', {
+            headers: { 'Authorization': 'Bearer admin-key' }
+        }, env);
+        assert.equal(exportJson.status, 200);
+        assert.equal(exportJson.headers.get('X-Content-Type-Options'), 'nosniff');
+        const exportedRows = await exportJson.json();
+        assert.equal(exportedRows.length, 2);
+
+        const delRes = await app.request('http://localhost/api/admin/settings/customVar', {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer admin-key' }
+        }, env);
+        assert.equal(delRes.status, 200);
+
+        const optRes = await app.request('http://localhost/api/admin/optimize', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer admin-key' }
+        }, env);
+        assert.equal(optRes.status, 200);
+
+        const clearRes = await app.request('http://localhost/api/admin/clearData', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer admin-key' }
+        }, env);
+        assert.equal(clearRes.status, 200);
+        const remaining = await db.prepare('SELECT COUNT(*) as c FROM visits').first('c');
+        assert.equal(remaining, 0);
     });
 });

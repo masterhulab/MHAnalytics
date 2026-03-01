@@ -11,7 +11,15 @@ import {
     handleCollectGet,
     handleCollectPost,
     handleStats,
-    handlePublicCounts
+    handlePublicCounts,
+    handleAdminDashboard,
+    handleAdminGetSettings,
+    handleAdminUpdateSettings,
+    handleAdminDeleteSetting,
+    handleAdminClearData,
+    handleAdminCleanData,
+    handleAdminOptimize,
+    handleAdminExport
 } from './controllers';
 
 const app = new Hono<AppEnv>();
@@ -84,9 +92,19 @@ app.get('/tracker.js', serveTracker);
 app.get('/main.js', serveTracker);
 app.get('/favicon.ico', serveFavicon);
 app.get('/setup', handleSetup);
+
 app.get('/api/event', handleCollectGet);
 app.post('/api/event', handleCollectPost);
 app.get('/api/stats', handleStats);
 app.get('/api/info', handlePublicCounts);
+
+app.get('/admin', noCache, handleAdminDashboard);
+app.get('/api/admin/settings', handleAdminGetSettings);
+app.post('/api/admin/settings', handleAdminUpdateSettings);
+app.delete('/api/admin/settings/:key', handleAdminDeleteSetting);
+app.post('/api/admin/clearData', handleAdminClearData);
+app.post('/api/admin/cleanOldData', handleAdminCleanData);
+app.post('/api/admin/optimize', handleAdminOptimize);
+app.get('/api/admin/export', handleAdminExport);
 
 export default app;
