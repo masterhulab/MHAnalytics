@@ -8,7 +8,8 @@
     "deploy": "wrangler pages deploy .",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "lint": "tsc --noEmit",
-    "test": "node scripts/run_tests.js"
+    "test": "node scripts/run_tests.js",
+    "seed": "node scripts/generate_seed.js && wrangler d1 execute analytics-db --local --file=./schema.sql && wrangler d1 execute analytics-db --local --file=./seed.sql"
   },
   "keywords": [
     "analytics",
