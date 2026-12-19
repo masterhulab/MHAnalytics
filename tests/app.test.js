@@ -258,6 +258,8 @@ describe('D1 schema, migrations, ingestion, and stats', () => {
         assert.equal(stats.summary.avgDuration, 45);
         assert.ok(stats.topSources.some((s) => s.key === 'Google' && s.count === 1));
         assert.ok(stats.topSources.some((s) => s.key === 'Direct' && s.count === 1));
+        assert.ok(stats.topEvents.some((e) => e.key === 'signup' && e.count === 1));
+        assert.equal(stats.summary.prevPv, null);
         assert.ok(stats.topOS.some((s) => s.key === 'Ubuntu'));
         assert.ok(stats.topBrowsers.some((s) => s.key === 'Firefox'));
 
@@ -269,6 +271,20 @@ describe('D1 schema, migrations, ingestion, and stats', () => {
         const info = await infoRes.json();
         assert.equal(info.page.pv, 1);
         assert.equal(info.site.uv, 2);
+
+        const oldTs = new Date(Date.now() - 10 * 24 * 3600 * 1000)
+            .toISOString().slice(0, 19).replace('T', ' ');
+        await db.prepare(
+            `INSERT INTO visits (url, referrer, user_agent, ip, country, domain, session_id, duration, timestamp) ` +
+            `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind('https://example.com/old', '', 'Chrome/120', '9.9.9.9', 'US', 'example.com', 'prev-sess', 30, oldTs).run();
+
+        const stats7d = await (await app.request('http://localhost/api/stats?range=7d', {}, env)).json();
+        assert.equal(stats7d.summary.pv, 2);
+        assert.equal(stats7d.summary.prevPv, 1);
+        assert.equal(stats7d.summary.prevUv, 1);
+        assert.equal(stats7d.summary.prevBounceRate, 100);
+        assert.equal(stats7d.summary.prevAvgDuration, 30);
 
         for (const badBody of ['null', '[]', '"str"']) {
             const badRes = await app.request('http://localhost/api/event', {
@@ -525,7 +541,13 @@ describe('Auth, Admin APIs, CSV injection defense, and SSR HTML/JS', () => {
         const saveMasked = await app.request('http://localhost/api/admin/settings', {
             method: 'POST',
             headers: { 'Authorization': 'Bearer admin-key', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ apiKey: '********', customVar: 'hello', tzOffset: '99', __proto__: 'ignored' })
+            body: JSON.stringify({
+                apiKey: '********',
+                customVar: 'hello',
+                tzOffset: '99',
+                retentionDays: '2',
+                __proto__: 'ignored'
+            })
         }, env);
         assert.equal(saveMasked.status, 200);
 
@@ -538,6 +560,22 @@ describe('Auth, Admin APIs, CSV injection defense, and SSR HTML/JS', () => {
         assert.equal(settingsJson._hasApiKey, true);
         assert.equal(settingsJson.customVar, 'hello');
         assert.equal(settingsJson.tzOffset, '14');
+        assert.equal(settingsJson.showEvents, true);
+        assert.equal(settingsJson.retentionDays, '7');
+        assert.equal(settingsJson._stats.totalVisits, 1);
+        assert.equal(settingsJson._stats.totalEvents, 1);
+        assert.equal(settingsJson._stats.totalDomains, 1);
+        assert.ok(settingsJson._stats.oldestVisit);
+
+        await app.request('http://localhost/api/admin/settings', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer admin-key', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ retentionDays: '9999' })
+        }, env);
+        const clampedRes = await (await app.request('http://localhost/api/admin/settings', {
+            headers: { 'Authorization': 'Bearer admin-key' }
+        }, env)).json();
+        assert.equal(clampedRes.retentionDays, '3650');
 
         const exportJson = await app.request('http://localhost/api/admin/export?range=all&format=json', {
             headers: { 'Authorization': 'Bearer admin-key' }

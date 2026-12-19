@@ -82,6 +82,31 @@ function generateSQL() {
         );
     }
 
+    const EVENT_SAMPLES = [
+        { name: 'signup', data: '{"plan":"pro"}' },
+        { name: 'copy_code', data: '{"snippet":"tracker"}' },
+        { name: 'download_guide', data: '{"format":"pdf"}' },
+        { name: 'outbound_click', data: '{"target":"github"}' },
+        { name: 'newsletter_subscribe', data: '{"source":"footer"}' }
+    ];
+    for (let i = 0; i < 60; i++) {
+        const domain = randomChoice(DOMAINS);
+        const url = `https://${domain}${randomChoice(PATHS)}`;
+        const userAgent = randomChoice(USER_AGENTS);
+        const ip = `192.168.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+        const country = randomChoice(COUNTRIES);
+        const timestamp = toSqlDatetime(randomDate(startDate, endDate));
+        const sessionId = randomChoice(sessions);
+        const evt = randomChoice(EVENT_SAMPLES);
+        const safeUa = userAgent.replace(/'/g, "''");
+        const safeData = evt.data.replace(/'/g, "''");
+
+        output.push(
+            `INSERT INTO visits (url, referrer, user_agent, ip, country, domain, session_id, event_name, event_data, timestamp) ` +
+            `VALUES ('${url}', '', '${safeUa}', '${ip}', '${country}', '${domain}', '${sessionId}', '${evt.name}', '${safeData}', '${timestamp}');`
+        );
+    }
+
     fs.writeFileSync(path.join(__dirname, '../seed.sql'), output.join('\n') + '\n');
     console.log('Generated seed.sql with ' + output.length + ' lines.');
 }

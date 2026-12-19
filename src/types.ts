@@ -52,6 +52,10 @@ export interface StatsSummary {
   todayPv: number;
   todayUv: number;
   realtime: number;
+  prevPv?: number | null;
+  prevUv?: number | null;
+  prevBounceRate?: number | null;
+  prevAvgDuration?: number | null;
 }
 
 export interface KeyValueStat {
@@ -74,8 +78,16 @@ export interface DashboardStats {
   topOS: KeyValueStat[];
   topBrowsers: KeyValueStat[];
   topDevices: KeyValueStat[];
+  topEvents: KeyValueStat[];
   chartData: ChartData[];
   domains?: string[];
+}
+
+export interface AdminDbStats {
+  totalVisits: number;
+  totalEvents: number;
+  totalDomains: number;
+  oldestVisit: string | null;
 }
 
 export interface AdminSettings {
@@ -95,5 +107,6 @@ export interface AdminSettings {
   showBrowsers: boolean;
   showDevices?: boolean;
   showSources?: boolean;
+  showEvents?: boolean;
   retentionDays?: string;
 }

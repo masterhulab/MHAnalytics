@@ -1,5 +1,5 @@
 import { D1Database } from '@cloudflare/workers-types';
-import { VisitRecord, KeyValueStat, ChartData, DashboardStats } from './types';
+import { VisitRecord, KeyValueStat, ChartData, DashboardStats, AdminDbStats } from './types';
 import { getErrorMessage, parseDeviceCategory, parseReferrerGroup } from './utils';
 
 const SETTINGS_CACHE_TTL_MS = 60_000;
@@ -61,7 +61,9 @@ const SQL = {
     TOP_REFERRERS: `SELECT referrer as key, COUNT(*) as count FROM visits WHERE timestamp > ? AND referrer != '' AND (event_name IS NULL OR event_name = '')`,
     TOP_COUNTRIES: `SELECT country as key, COUNT(*) as count FROM visits WHERE timestamp > ? AND (event_name IS NULL OR event_name = '')`,
     CHART: `SELECT strftime(?, timestamp, ?) as time, COUNT(*) as pv, COUNT(DISTINCT session_id) as uv FROM visits WHERE timestamp > ? AND (event_name IS NULL OR event_name = '')`,
-    DEVICES: `SELECT user_agent, COUNT(*) as count FROM visits WHERE timestamp > ? AND (event_name IS NULL OR event_name = '')`
+    DEVICES: `SELECT user_agent, COUNT(*) as count FROM visits WHERE timestamp > ? AND (event_name IS NULL OR event_name = '')`,
+    TOP_EVENTS: `SELECT event_name as key, COUNT(*) as count FROM visits WHERE timestamp > ? AND event_name IS NOT NULL AND event_name != ''`,
+    PREV_SUMMARY: `SELECT COUNT(*) as pv, COUNT(DISTINCT session_id) as uv, ROUND(AVG(CASE WHEN duration > 0 THEN duration END)) as avg_duration FROM visits WHERE timestamp > ? AND timestamp <= ? AND (event_name IS NULL OR event_name = '')`
   },
   PUBLIC: {
     PAGE: `SELECT COUNT(*) as pv, COUNT(DISTINCT session_id) as uv FROM visits WHERE domain = ? AND url = ? AND (event_name IS NULL OR event_name = '')`,
@@ -251,6 +253,41 @@ export class AnalyticsService {
     await this.db.prepare(SQL.ADMIN.VACUUM).run();
   }
 
+  async getDbOverview(): Promise<AdminDbStats> {
+    const query = `
+      SELECT
+        SUM(CASE WHEN event_name IS NULL OR event_name = '' THEN 1 ELSE 0 END) as total_visits,
+        SUM(CASE WHEN event_name IS NOT NULL AND event_name != '' THEN 1 ELSE 0 END) as total_events,
+        COUNT(DISTINCT CASE WHEN domain IS NOT NULL AND domain != '' THEN domain END) as total_domains,
+        MIN(timestamp) as oldest_visit
+      FROM visits
+    `;
+    const run = async (): Promise<AdminDbStats> => {
+      const row = await this.db.prepare(query).first<{
+        total_visits: number | null;
+        total_events: number | null;
+        total_domains: number | null;
+        oldest_visit: string | null;
+      }>();
+      return {
+        totalVisits: Number(row?.total_visits) || 0,
+        totalEvents: Number(row?.total_events) || 0,
+        totalDomains: Number(row?.total_domains) || 0,
+        oldestVisit: row?.oldest_visit || null
+      };
+    };
+
+    try {
+      return await run();
+    } catch (e: unknown) {
+      if (isMissingSchemaError(e)) {
+        await this.initialize();
+        return await run();
+      }
+      throw e;
+    }
+  }
+
   async getDomains(days = 365): Promise<string[]> {
     const now = Date.now();
     if (_domainsCache && _domainsCache.days === days && now < _domainsCache.expiry) {
@@ -282,7 +319,7 @@ export class AnalyticsService {
   }
 
   private async _getDashboardStatsInternal(range: string, domainFilter?: string, tzOffset: number = 0): Promise<DashboardStats> {
-    const { timeString, groupByFormat } = this.getTimeRangeParams(range);
+    const { timeString, prevStartString, groupByFormat } = this.getTimeRangeParams(range);
     const offsetSql = this.getOffsetSql(tzOffset);
     const todayStartUtc = this.getTodayStartUtc(tzOffset);
     const fiveMinutesAgoUtc = this.toSqlDatetime(new Date(Date.now() - 5 * 60 * 1000));
@@ -304,6 +341,7 @@ export class AnalyticsService {
     const qTopReferrers = buildQuery(SQL.STATS.TOP_REFERRERS);
     const qTopCountries = buildQuery(SQL.STATS.TOP_COUNTRIES);
     const qDevices = buildQuery(SQL.STATS.DEVICES);
+    const qTopEvents = buildQuery(SQL.STATS.TOP_EVENTS);
 
     let bounceSql = `SELECT COUNT(*) as bounce_count FROM (SELECT session_id FROM visits WHERE timestamp > ? AND (event_name IS NULL OR event_name = '')`;
     const bounceParams: unknown[] = [timeString];
@@ -332,8 +370,25 @@ export class AnalyticsService {
       this.db.prepare(`${qTopCountries.query} GROUP BY country ORDER BY count DESC LIMIT 10`).bind(...qTopCountries.params),
       this.db.prepare(`${chartQuery} GROUP BY time ORDER BY time`).bind(...chartParams),
       this.db.prepare(`${qDevices.query} GROUP BY user_agent ORDER BY count DESC LIMIT 100`).bind(...qDevices.params),
-      this.db.prepare(SQL.GET_DOMAINS).bind(domainsCutoff)
+      this.db.prepare(SQL.GET_DOMAINS).bind(domainsCutoff),
+      this.db.prepare(`${qTopEvents.query} GROUP BY event_name ORDER BY count DESC LIMIT 10`).bind(...qTopEvents.params)
     ];
+
+    if (prevStartString) {
+      let prevSummarySql = SQL.STATS.PREV_SUMMARY;
+      const prevSummaryParams: unknown[] = [prevStartString, timeString];
+      let prevBounceSql = `SELECT COUNT(*) as bounce_count FROM (SELECT session_id FROM visits WHERE timestamp > ? AND timestamp <= ? AND (event_name IS NULL OR event_name = '')`;
+      const prevBounceParams: unknown[] = [prevStartString, timeString];
+      if (domainFilter) {
+        prevSummarySql += ` AND domain = ?`;
+        prevSummaryParams.push(domainFilter);
+        prevBounceSql += ` AND domain = ?`;
+        prevBounceParams.push(domainFilter);
+      }
+      prevBounceSql += ` GROUP BY session_id HAVING COUNT(*) = 1)`;
+      statements.push(this.db.prepare(prevSummarySql).bind(...prevSummaryParams));
+      statements.push(this.db.prepare(prevBounceSql).bind(...prevBounceParams));
+    }
 
     const batchResults = await this.db.batch(statements);
 
@@ -363,6 +418,20 @@ export class AnalyticsService {
     const chartData = allRows<ChartData>(7);
     const deviceRows = allRows<{ user_agent: string; count: number }>(8);
     const domainsResult = allRows<{ domain: string }>(9).map(r => r.domain);
+    const topEvents = allRows<KeyValueStat>(10);
+
+    let prevPv: number | null = null;
+    let prevUv: number | null = null;
+    let prevBounceRate: number | null = null;
+    let prevAvgDuration: number | null = null;
+    if (prevStartString) {
+      const prevRow = firstRow<{ pv: number; uv: number; avg_duration: number | null }>(11);
+      const prevBounceCount = firstRow<{ bounce_count: number }>(12)?.bounce_count || 0;
+      prevPv = Number(prevRow?.pv) || 0;
+      prevUv = Number(prevRow?.uv) || 0;
+      prevBounceRate = prevUv > 0 ? Math.round((prevBounceCount / prevUv) * 100) : 0;
+      prevAvgDuration = Math.round(Number(prevRow?.avg_duration) || 0);
+    }
 
     const { topOS, topBrowsers, topDevices } = this.processUserAgents(deviceRows);
     const topSources = this.processReferrers(allReferrers, Number(summary.direct_pv) || 0);
@@ -375,7 +444,11 @@ export class AnalyticsService {
         avgDuration: Math.round(Number(summary.avg_duration) || 0),
         todayPv: todaySummary.pv || 0,
         todayUv: todaySummary.uv || 0,
-        realtime: realtimeUv
+        realtime: realtimeUv,
+        prevPv,
+        prevUv,
+        prevBounceRate,
+        prevAvgDuration
       },
       topPages,
       topReferrers: allReferrers.slice(0, 10),
@@ -384,6 +457,7 @@ export class AnalyticsService {
       topOS,
       topBrowsers,
       topDevices,
+      topEvents,
       chartData,
       domains: domainsResult
     };
@@ -471,46 +545,60 @@ export class AnalyticsService {
     return results || [];
   }
 
-  private getTimeRangeParams(range: string): { timeString: string; groupByFormat: string } {
+  private getTimeRangeParams(range: string): {
+    timeString: string;
+    prevStartString: string | null;
+    groupByFormat: string;
+  } {
     let now = new Date();
+    let prevStart: Date | null = new Date();
     let groupByFormat = '';
 
     switch (range) {
       case '24h':
         now.setHours(now.getHours() - 24);
+        prevStart.setHours(prevStart.getHours() - 48);
         groupByFormat = '%Y-%m-%d %H:00';
         break;
       case '7d':
         now.setDate(now.getDate() - 7);
+        prevStart.setDate(prevStart.getDate() - 14);
         groupByFormat = '%Y-%m-%d';
         break;
       case '30d':
         now.setDate(now.getDate() - 30);
+        prevStart.setDate(prevStart.getDate() - 60);
         groupByFormat = '%Y-%m-%d';
         break;
       case '3m':
         now.setMonth(now.getMonth() - 3);
+        prevStart.setMonth(prevStart.getMonth() - 6);
         groupByFormat = '%Y-%m-%d';
         break;
       case '6m':
         now.setMonth(now.getMonth() - 6);
+        prevStart.setMonth(prevStart.getMonth() - 12);
         groupByFormat = '%Y-%m-%d';
         break;
       case '1y':
         now.setFullYear(now.getFullYear() - 1);
+        prevStart.setFullYear(prevStart.getFullYear() - 2);
         groupByFormat = '%Y-%m';
         break;
       case 'all':
         now = new Date(0);
+        prevStart = null;
         groupByFormat = '%Y-%m';
         break;
       default:
         now.setHours(now.getHours() - 24);
+        prevStart.setHours(prevStart.getHours() - 48);
         groupByFormat = '%Y-%m-%d %H:00';
     }
 
     return {
       timeString: this.toSqlDatetime(now),
+      prevStartString: prevStart ? this.toSqlDatetime(prevStart) : null,
       groupByFormat
     };
   }

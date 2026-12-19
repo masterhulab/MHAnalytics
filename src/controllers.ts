@@ -387,12 +387,14 @@ export const handleAdminGetSettings = async (c: Context<AppEnv>) => {
 
     const { apiKey: _dbApiKey, ...customSettings } = dbSettings;
     const rawApiKey = _dbApiKey || c.env.API_KEY || '';
-    const settings: AdminSettings & Record<string, string | boolean | undefined> = {
+    const dbStats = await analytics.getDbOverview();
+    const settings: AdminSettings & Record<string, unknown> = {
         ...customSettings,
         siteName: dbSettings.siteName || c.env.SITE_NAME || 'MHAnalytics',
         authorName: dbSettings.authorName || c.env.AUTHOR_NAME || 'masterhulab',
         apiKey: rawApiKey ? '********' : '',
         _hasApiKey: !!rawApiKey,
+        _stats: dbStats,
         allowedOrigins: dbSettings.allowedOrigins || c.env.ALLOWED_ORIGINS || '*',
         ignoreIps: dbSettings.ignoreIps || c.env.IGNORE_IPS || '',
         ignorePaths: dbSettings.ignorePaths || c.env.IGNORE_PATHS || '',
@@ -405,6 +407,7 @@ export const handleAdminGetSettings = async (c: Context<AppEnv>) => {
         showBrowsers: dbSettings.showBrowsers !== 'false',
         showDevices: dbSettings.showDevices !== 'false',
         showSources: dbSettings.showSources !== 'false',
+        showEvents: dbSettings.showEvents !== 'false',
         retentionDays: dbSettings.retentionDays || '180'
     };
 
@@ -440,6 +443,14 @@ export const handleAdminUpdateSettings = async (c: Context<AppEnv>) => {
         }
         if (key === 'tzOffset') {
             entries.push([key, String(resolveTzOffset(String(value ?? ''), c.env.TZ_OFFSET))]);
+            continue;
+        }
+        if (key === 'retentionDays') {
+            const parsed = Math.floor(Number(value));
+            const safeDays = Number.isFinite(parsed) && parsed > 0
+                ? Math.min(3650, Math.max(MIN_RETENTION_DAYS, parsed))
+                : DEFAULT_RETENTION_DAYS;
+            entries.push([key, String(safeDays)]);
             continue;
         }
         if (typeof value === 'boolean') {
