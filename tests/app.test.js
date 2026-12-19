@@ -445,6 +445,11 @@ describe('Auth, Admin APIs, CSV injection defense, and SSR HTML/JS', () => {
         assert.ok(dashHtml.includes('role="img"'));
         assert.ok(dashHtml.includes('sticky top-0 z-50'));
         assert.ok(dashHtml.includes('new AbortController()'));
+        assert.ok(dashHtml.includes('id="eventsSection"'));
+        assert.ok(dashHtml.includes('id="snippetModal"'));
+        assert.ok(dashHtml.includes('id="exportMenu"'));
+        assert.ok(dashHtml.includes('Intl.DisplayNames'));
+        assert.equal(dashHtml.includes("yAxisID: 'y1'"), false);
 
         const iconsMatch = dashHtml.match(/const Icons = (\{.*?\});/s);
         assert.ok(iconsMatch && iconsMatch[1].length < 10000, 'Serialized client icons should stay compact');

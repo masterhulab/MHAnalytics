@@ -99,6 +99,43 @@ const renderOverlays = () => `
             <p class="mt-4 text-[11px] text-center text-gray-400 dark:text-gray-500 leading-relaxed" data-i18n="authKeyHint">Configured via <a href="/admin" class="text-indigo-500 hover:underline font-medium">/admin</a> or Cloudflare <code>API_KEY</code> env var.</p>
         </form>
     </div>
+
+    <div id="snippetModal" class="hidden fixed inset-0 z-[70] bg-gray-950/55 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="snippetModalTitle">
+        <div class="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-2xl border border-gray-200/80 dark:border-gray-800 overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800">
+                <div>
+                    <h3 id="snippetModalTitle" class="text-lg font-bold text-gray-900 dark:text-white" data-i18n="trackingCode">Tracking Code</h3>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5" data-i18n="trackingCodeDesc">Paste into your site to start collecting privacy-friendly analytics.</p>
+                </div>
+                <button id="snippetCloseBtn" type="button" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" aria-label="Close modal">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-gray-700 dark:text-gray-300" data-i18n="basicScript">Basic Script</span>
+                        <button id="copyModalScriptBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors" data-i18n="copy">Copy</button>
+                    </div>
+                    <pre class="bg-gray-950 text-indigo-200 text-xs font-mono rounded-xl p-3.5 overflow-x-auto border border-gray-800"><code id="modalScriptCode"></code></pre>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-gray-700 dark:text-gray-300" data-i18n="customEventSnippet">Custom Event</span>
+                        <button id="copyModalEventBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors" data-i18n="copy">Copy</button>
+                    </div>
+                    <pre class="bg-gray-950 text-emerald-200 text-xs font-mono rounded-xl p-3.5 overflow-x-auto border border-gray-800"><code id="modalEventCode">window.mh?.track('signup', { plan: 'pro' });</code></pre>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-gray-700 dark:text-gray-300" data-i18n="publicBadgeSnippet">Public Counter Badge</span>
+                        <button id="copyModalBadgeBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors" data-i18n="copy">Copy</button>
+                    </div>
+                    <pre class="bg-gray-950 text-amber-200 text-xs font-mono rounded-xl p-3.5 overflow-x-auto border border-gray-800"><code id="modalBadgeCode"></code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
 `;
 
 const renderNavbar = (appTitle: string, authorName: string) => `
@@ -150,9 +187,25 @@ const renderNavbar = (appTitle: string, authorName: string) => `
                     </div>
 
                     <div class="flex items-center bg-white/60 dark:bg-gray-800/60 rounded-xl border border-gray-200/60 dark:border-gray-700/60 p-1">
-                        <button id="exportBtn" type="button" class="p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-gray-700 transition-colors text-gray-600 dark:text-gray-300" title="Export CSV" aria-label="Export CSV report">
-                            ${Icons.ui.download}
+                        <button id="snippetBtn" type="button" class="p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-gray-700 transition-colors text-gray-600 dark:text-gray-300" title="Tracking Code" aria-label="Tracking code">
+                            ${Icons.ui.code}
                         </button>
+                        <div class="w-px h-4 bg-gray-300/80 dark:bg-gray-700 mx-0.5 sm:mx-1"></div>
+                        <div class="relative" id="exportMenuContainer">
+                            <button id="exportBtn" type="button" aria-expanded="false" aria-haspopup="menu" class="p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-gray-700 transition-colors text-gray-600 dark:text-gray-300" title="Export" aria-label="Export report">
+                                ${Icons.ui.download}
+                            </button>
+                            <div id="exportMenu" role="menu" class="hidden absolute right-0 mt-2 w-40 bg-white dark:bg-gray-900 rounded-xl shadow-xl border border-gray-200/80 dark:border-gray-800 p-1.5 z-50 transition-all origin-top-right scale-95 opacity-0 space-y-0.5">
+                                <button id="exportCsvBtn" type="button" role="menuitem" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors flex items-center justify-between">
+                                    <span data-i18n="exportCsv">Export CSV</span>
+                                    <span class="text-[10px] font-mono text-gray-400">.csv</span>
+                                </button>
+                                <button id="exportJsonBtn" type="button" role="menuitem" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors flex items-center justify-between">
+                                    <span data-i18n="exportJson">Export JSON</span>
+                                    <span class="text-[10px] font-mono text-gray-400">.json</span>
+                                </button>
+                            </div>
+                        </div>
                         <div class="w-px h-4 bg-gray-300/80 dark:bg-gray-700 mx-0.5 sm:mx-1"></div>
                         <button id="langToggle" type="button" class="px-2 py-1.5 rounded-lg hover:bg-white dark:hover:bg-gray-700 transition-colors text-gray-600 dark:text-gray-300 font-bold text-xs flex items-center justify-center" aria-label="Switch language">EN</button>
                         <div class="w-px h-4 bg-gray-300/80 dark:bg-gray-700 mx-0.5 sm:mx-1"></div>
@@ -195,18 +248,20 @@ const renderTimeOptions = () => {
 };
 
 const renderStatsCards = () => `
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-        <div class="stats-card p-6 relative overflow-hidden group">
-            <div class="absolute right-0 top-0 w-28 h-28 bg-indigo-500/10 rounded-bl-full -mr-8 -mt-8 transition-transform duration-300 group-hover:scale-110"></div>
-            <div class="flex items-center gap-2 mb-3">
-                <div class="p-1.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-600 dark:text-indigo-400">${Icons.stats.pv}</div>
-                <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider" data-i18n="pageViews">Page Views</h3>
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+        <div class="stats-card p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-1.5 bg-indigo-50 dark:bg-indigo-950/60 rounded-lg text-indigo-600 dark:text-indigo-400 flex-shrink-0">${Icons.stats.pv}</div>
+                    <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider truncate" data-i18n="pageViews">Page Views</h3>
+                </div>
+                <span id="pvDelta" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap"></span>
             </div>
             <div class="flex items-baseline gap-2">
-                <span class="text-3xl sm:text-4xl font-black tabular-nums text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400" id="totalPv" data-value="0">0</span>
+                <span class="text-3xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white" id="totalPv" data-value="0">0</span>
             </div>
-            <div class="mt-4 flex items-center text-xs font-medium text-gray-500 dark:text-gray-400">
-                <span class="inline-flex items-center text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full font-semibold tabular-nums mr-2">
+            <div class="mt-3 flex items-center text-xs text-gray-500 dark:text-gray-400">
+                <span class="inline-flex items-center text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full font-semibold tabular-nums mr-2">
                     ${Icons.stats.trendUp}
                     <span id="todayPv">0</span>
                 </span>
@@ -214,17 +269,19 @@ const renderStatsCards = () => `
             </div>
         </div>
 
-        <div class="stats-card p-6 relative overflow-hidden group">
-            <div class="absolute right-0 top-0 w-28 h-28 bg-purple-500/10 rounded-bl-full -mr-8 -mt-8 transition-transform duration-300 group-hover:scale-110"></div>
-            <div class="flex items-center gap-2 mb-3">
-                <div class="p-1.5 bg-purple-50 dark:bg-purple-900/30 rounded-lg text-purple-600 dark:text-purple-400">${Icons.stats.uv}</div>
-                <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider" data-i18n="uniqueVisitors">Unique Visitors</h3>
+        <div class="stats-card p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-1.5 bg-teal-50 dark:bg-teal-950/60 rounded-lg text-teal-600 dark:text-teal-400 flex-shrink-0">${Icons.stats.uv}</div>
+                    <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider truncate" data-i18n="uniqueVisitors">Unique Visitors</h3>
+                </div>
+                <span id="uvDelta" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap"></span>
             </div>
             <div class="flex items-baseline gap-2">
-                <span class="text-3xl sm:text-4xl font-black tabular-nums text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-400" id="totalUv" data-value="0">0</span>
+                <span class="text-3xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white" id="totalUv" data-value="0">0</span>
             </div>
-            <div class="mt-4 flex items-center text-xs font-medium text-gray-500 dark:text-gray-400">
-                <span class="inline-flex items-center text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full font-semibold tabular-nums mr-2">
+            <div class="mt-3 flex items-center text-xs text-gray-500 dark:text-gray-400">
+                <span class="inline-flex items-center text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full font-semibold tabular-nums mr-2">
                     ${Icons.stats.trendUp}
                     <span id="todayUv">0</span>
                 </span>
@@ -232,30 +289,35 @@ const renderStatsCards = () => `
             </div>
         </div>
 
-        <div class="stats-card p-6 relative overflow-hidden group">
-            <div class="absolute right-0 top-0 w-28 h-28 bg-rose-500/10 rounded-bl-full -mr-8 -mt-8 transition-transform duration-300 group-hover:scale-110"></div>
-            <div class="flex items-center gap-2 mb-3">
-                <div class="p-1.5 bg-rose-50 dark:bg-rose-900/30 rounded-lg text-rose-500 dark:text-rose-400">${Icons.stats.bounce}</div>
-                <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider" data-i18n="bounceRate">Bounce Rate</h3>
+        <div class="stats-card p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-1.5 bg-amber-50 dark:bg-amber-950/60 rounded-lg text-amber-600 dark:text-amber-400 flex-shrink-0">${Icons.stats.bounce}</div>
+                    <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider truncate" data-i18n="bounceRate">Bounce Rate</h3>
+                </div>
+                <span id="bounceDelta" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap"></span>
             </div>
             <div class="flex items-baseline gap-2">
-                <span class="text-3xl sm:text-4xl font-black tabular-nums text-gray-900 dark:text-white" id="bounceRate">0%</span>
+                <span class="text-3xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white" id="bounceRate">0%</span>
             </div>
-            <div class="mt-4 flex items-center text-xs font-medium text-gray-500 dark:text-gray-400">
-                <span data-i18n="singlePageSessions">Single Page Visits</span>
+            <div class="mt-3 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                <span data-i18n="pagesPerVisit">Pages / Visit</span>
+                <span id="pagesPerVisit" class="font-semibold text-gray-700 dark:text-gray-200 tabular-nums">--</span>
             </div>
         </div>
 
-        <div class="stats-card p-6 relative overflow-hidden group">
-            <div class="absolute right-0 top-0 w-28 h-28 bg-teal-500/10 rounded-bl-full -mr-8 -mt-8 transition-transform duration-300 group-hover:scale-110"></div>
-            <div class="flex items-center gap-2 mb-3">
-                <div class="p-1.5 bg-teal-50 dark:bg-teal-900/30 rounded-lg text-teal-600 dark:text-teal-400">${Icons.stats.duration}</div>
-                <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider" data-i18n="avgDuration">Avg. Duration</h3>
+        <div class="stats-card p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-1.5 bg-sky-50 dark:bg-sky-950/60 rounded-lg text-sky-600 dark:text-sky-400 flex-shrink-0">${Icons.stats.duration}</div>
+                    <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider truncate" data-i18n="avgDuration">Avg. Duration</h3>
+                </div>
+                <span id="durationDelta" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap"></span>
             </div>
             <div class="flex items-baseline gap-2">
-                <span class="text-3xl sm:text-4xl font-black tabular-nums text-gray-900 dark:text-white" id="avgDuration">--</span>
+                <span class="text-3xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white" id="avgDuration">--</span>
             </div>
-            <div class="mt-4 flex items-center text-xs font-medium text-gray-500 dark:text-gray-400">
+            <div class="mt-3 flex items-center text-xs text-gray-500 dark:text-gray-400">
                 <span data-i18n="avgDurationSub">Avg. time per visit</span>
             </div>
         </div>
@@ -322,43 +384,21 @@ const renderDataGrid = () => `
             ${renderTable('topCountries', 'Countries', Icons.ui.globe, 'Country', 'country')}
         </div>
 
+        <div id="eventsSection">
+            ${renderTable('topEvents', 'Custom Events', Icons.ui.bolt.replace('w-5 h-5', 'w-5 h-5 text-amber-500'), 'Event', 'event')}
+        </div>
+
         <div id="deviceCategorySection">
             ${renderTable('topDevices', 'Devices', Icons.device.desktop, 'Device', 'device')}
         </div>
 
-        <div id="devicesSection" class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div class="ios-card flex flex-col h-[460px]">
-                <div class="px-5 py-4 border-b border-gray-100/80 dark:border-gray-800/80 flex justify-between items-center bg-white/40 dark:bg-gray-800/40 backdrop-blur-sm">
-                    <h3 class="font-bold text-gray-900 dark:text-white flex items-center gap-2 text-sm sm:text-base">
-                        ${Icons.ui.os}
-                        <span data-i18n="topOS">OS</span>
-                    </h3>
-                </div>
-                <div class="overflow-auto flex-1 custom-scrollbar relative">
-                    <div class="sticky-header text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 border-b border-gray-100/80 dark:border-gray-800/80 grid grid-cols-[2.75rem_minmax(0,1fr)_6.5rem]">
-                        <div class="px-3 py-2.5 text-center">#</div>
-                        <div class="px-2 py-2.5" data-i18n="os">OS</div>
-                        <div class="px-3 py-2.5 text-right" data-i18n="views">Views</div>
-                    </div>
-                    <div id="topOS-list"></div>
-                </div>
+        <div id="devicesSection" class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                ${renderTable('topOS', 'Operating Systems', Icons.ui.os, 'OS', 'os')}
             </div>
 
-            <div class="ios-card flex flex-col h-[460px]">
-                <div class="px-5 py-4 border-b border-gray-100/80 dark:border-gray-800/80 flex justify-between items-center bg-white/40 dark:bg-gray-800/40 backdrop-blur-sm">
-                    <h3 class="font-bold text-gray-900 dark:text-white flex items-center gap-2 text-sm sm:text-base">
-                        ${Icons.ui.browser}
-                        <span data-i18n="topBrowser">Browser</span>
-                    </h3>
-                </div>
-                <div class="overflow-auto flex-1 custom-scrollbar relative">
-                    <div class="sticky-header text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 border-b border-gray-100/80 dark:border-gray-800/80 grid grid-cols-[2.75rem_minmax(0,1fr)_6.5rem]">
-                        <div class="px-3 py-2.5 text-center">#</div>
-                        <div class="px-2 py-2.5" data-i18n="browser">Browser</div>
-                        <div class="px-3 py-2.5 text-right" data-i18n="views">Views</div>
-                    </div>
-                    <div id="topBrowsers-list"></div>
-                </div>
+            <div>
+                ${renderTable('topBrowsers', 'Browsers', Icons.ui.browser, 'Browser', 'browser')}
             </div>
         </div>
     </div>
@@ -427,6 +467,7 @@ export const getDashboardHtml = (props: DashboardProps) => `
                 if (isOff(s.showCountries)) document.getElementById('countriesSection')?.classList.add('hidden');
                 if (isOff(s.showSources)) document.getElementById('sourcesSection')?.classList.add('hidden');
                 if (isOff(s.showDevices)) document.getElementById('deviceCategorySection')?.classList.add('hidden');
+                if (isOff(s.showEvents)) document.getElementById('eventsSection')?.classList.add('hidden');
                 if (isOff(s.showOS) && isOff(s.showBrowsers)) {
                     document.getElementById('devicesSection')?.classList.add('hidden');
                 } else {
@@ -435,7 +476,7 @@ export const getDashboardHtml = (props: DashboardProps) => `
                         if (isOff(s.showOS)) devSec.children[0]?.classList.add('hidden');
                         if (isOff(s.showBrowsers)) devSec.children[devSec.children.length - 1]?.classList.add('hidden');
                         const visibleCount = Array.from(devSec.children).filter(function(c) { return !c.classList.contains('hidden'); }).length;
-                        if (visibleCount === 1) devSec.classList.replace('sm:grid-cols-2', 'sm:grid-cols-1');
+                        if (visibleCount === 1) devSec.classList.replace('md:grid-cols-2', 'md:grid-cols-1');
                     }
                 }
             })();

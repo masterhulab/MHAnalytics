@@ -22,51 +22,51 @@ export const dashboardCss = `
         }
 
         .glass-panel {
-            background: rgba(255, 255, 255, 0.72);
+            background: rgba(255, 255, 255, 0.78);
             backdrop-filter: blur(22px) saturate(180%);
             -webkit-backdrop-filter: blur(22px) saturate(180%);
-            border: 1px solid rgba(255, 255, 255, 0.6);
-            box-shadow: 0 8px 32px rgba(15, 23, 42, 0.06);
+            border: 1px solid rgba(15, 23, 42, 0.07);
+            box-shadow: 0 4px 24px rgba(15, 23, 42, 0.05);
         }
         .dark .glass-panel {
-            background: rgba(20, 22, 30, 0.72);
+            background: rgba(20, 22, 30, 0.78);
             border: 1px solid rgba(255, 255, 255, 0.08);
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
         }
 
         .stats-card {
-            background: rgba(255, 255, 255, 0.78);
+            background: rgba(255, 255, 255, 0.84);
             backdrop-filter: blur(20px) saturate(160%);
             -webkit-backdrop-filter: blur(20px) saturate(160%);
-            border: 1px solid rgba(255, 255, 255, 0.65);
-            border-radius: 22px;
-            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
-            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.3s ease;
+            border: 1px solid rgba(15, 23, 42, 0.07);
+            border-radius: 20px;
+            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
         }
         .dark .stats-card {
-            background: rgba(24, 26, 36, 0.68);
+            background: rgba(24, 26, 36, 0.72);
             border: 1px solid rgba(255, 255, 255, 0.08);
             box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28);
         }
         .stats-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 14px 30px rgba(99, 102, 241, 0.10);
-            border-color: rgba(99, 102, 241, 0.28);
-            background: rgba(255, 255, 255, 0.92);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.07);
+            border-color: rgba(99, 102, 241, 0.26);
+            background: rgba(255, 255, 255, 0.96);
         }
         .dark .stats-card:hover {
             border-color: rgba(129, 140, 248, 0.28);
-            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48);
-            background: rgba(30, 33, 46, 0.86);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+            background: rgba(30, 33, 46, 0.88);
         }
 
         .ios-card {
-            background: rgba(255, 255, 255, 0.78);
+            background: rgba(255, 255, 255, 0.84);
             backdrop-filter: blur(20px) saturate(160%);
             -webkit-backdrop-filter: blur(20px) saturate(160%);
-            border: 1px solid rgba(255, 255, 255, 0.65);
-            border-radius: 22px;
-            box-shadow: 0 4px 24px rgba(15, 23, 42, 0.04);
+            border: 1px solid rgba(15, 23, 42, 0.07);
+            border-radius: 20px;
+            box-shadow: 0 2px 14px rgba(15, 23, 42, 0.03);
             transition: border-color 0.25s ease, box-shadow 0.25s ease;
             overflow: hidden;
         }

@@ -34,6 +34,7 @@ const clientIcons = {
         social: Icons.ui.social,
         direct: Icons.ui.direct,
         referral: Icons.ui.referral,
+        bolt: Icons.ui.bolt.replace('w-5 h-5', 'w-4 h-4 text-amber-500'),
     },
 };
 
@@ -61,6 +62,7 @@ export const getDashboardJs = (
                 topOS: 'Operating Systems',
                 topBrowser: 'Browsers',
                 topDevices: 'Devices',
+                topEvents: 'Custom Events',
                 url: 'URL',
                 views: 'Views',
                 referrer: 'Source',
@@ -69,6 +71,7 @@ export const getDashboardJs = (
                 country: 'Country',
                 os: 'OS',
                 browser: 'Browser',
+                event: 'Event',
                 noData: 'No Data Available',
                 unknown: 'Direct / Unknown',
                 chartLabel: 'Views',
@@ -89,11 +92,22 @@ export const getDashboardJs = (
                 welcomeDesc: 'No data available yet. Add tracking code to start.',
                 copyScript: 'Copy Script',
                 scriptCopied: 'Copied!',
+                copy: 'Copy',
+                close: 'Close',
+                trackingCode: 'Tracking Code',
+                trackingCodeDesc: 'Paste into your site to start collecting privacy-friendly analytics.',
+                basicScript: 'Basic Script',
+                customEventSnippet: 'Custom Event',
+                publicBadgeSnippet: 'Public Counter Badge',
+                pagesPerVisit: 'Pages / Visit',
+                vsPrev: 'vs previous period',
                 configNeeded: 'Security Alert',
                 configNeededDesc: 'API Key is not configured. Your dashboard is currently <strong>publicly accessible</strong>.',
                 configureNow: 'Configure',
                 dismiss: 'Dismiss',
                 exportCsv: 'Export CSV',
+                exportJson: 'Export JSON',
+                exportReport: 'Export',
                 exportSuccess: 'Report exported',
                 exportFailed: 'Export failed',
                 autoRefreshOn: 'Auto-refreshing (30s)',
@@ -122,6 +136,7 @@ export const getDashboardJs = (
                 topOS: '操作系统',
                 topBrowser: '浏览器',
                 topDevices: '设备分类',
+                topEvents: '自定义事件',
                 url: '页面地址',
                 views: '浏览次数',
                 referrer: '来源',
@@ -130,6 +145,7 @@ export const getDashboardJs = (
                 country: '国家/地区',
                 os: '系统',
                 browser: '软件',
+                event: '事件',
                 noData: '暂无数据',
                 unknown: '直接访问 / 未知',
                 chartLabel: '浏览量',
@@ -150,11 +166,22 @@ export const getDashboardJs = (
                 welcomeDesc: '暂无数据，请将统计脚本接入网站以开始采集。',
                 copyScript: '复制脚本',
                 scriptCopied: '已复制！',
+                copy: '复制',
+                close: '关闭',
+                trackingCode: '接入代码',
+                trackingCodeDesc: '将脚本添加到网站中即可开始隐私友好的访问统计。',
+                basicScript: '基础统计脚本',
+                customEventSnippet: '自定义事件上报',
+                publicBadgeSnippet: '公开统计徽章',
+                pagesPerVisit: '人均浏览页数',
+                vsPrev: '环比上一周期',
                 configNeeded: '安全提醒',
                 configNeededDesc: 'API Key 未配置。您的仪表盘当前处于 <strong>公开访问</strong> 状态。',
                 configureNow: '立即配置',
                 dismiss: '忽略',
-                exportCsv: '导出报表',
+                exportCsv: '导出 CSV',
+                exportJson: '导出 JSON',
+                exportReport: '导出报表',
                 exportSuccess: '报表已导出',
                 exportFailed: '导出失败',
                 autoRefreshOn: '自动刷新中（30秒）',
@@ -327,6 +354,43 @@ export const getDashboardJs = (
             return remM > 0 ? h + 'h ' + remM + 'm' : h + 'h';
         }
 
+        function renderDeltaBadge(elId, current, prev, invertColor = false) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (prev === null || prev === undefined) {
+                el.classList.add('hidden');
+                el.textContent = '';
+                return;
+            }
+            const curVal = Number(current) || 0;
+            const prevVal = Number(prev) || 0;
+            let text = '0%';
+            let tone = 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400';
+            if (prevVal === 0) {
+                if (curVal > 0) {
+                    text = state.lang === 'zh' ? '新增' : 'New';
+                    tone = 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400';
+                } else {
+                    el.classList.add('hidden');
+                    return;
+                }
+            } else {
+                const pct = Math.round(((curVal - prevVal) / prevVal) * 100);
+                if (pct === 0) {
+                    text = '0%';
+                } else {
+                    text = (pct > 0 ? '+' : '') + pct + '%';
+                    const isGood = invertColor ? pct < 0 : pct > 0;
+                    tone = isGood
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'
+                        : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400';
+                }
+            }
+            el.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap ' + tone;
+            el.textContent = text;
+            el.title = translations[state.lang].vsPrev;
+        }
+
         function renderDashboard(data) {
             updateDomainList(data.domains);
 
@@ -356,8 +420,17 @@ export const getDashboardJs = (
             document.getElementById('todayPv').textContent = (data.summary.todayPv || 0).toLocaleString();
             document.getElementById('todayUv').textContent = (data.summary.todayUv || 0).toLocaleString();
             document.getElementById('bounceRate').textContent = data.summary.bounceRate + '%';
+            const ppvEl = document.getElementById('pagesPerVisit');
+            if (ppvEl) {
+                ppvEl.textContent = data.summary.uv > 0 ? (data.summary.pv / data.summary.uv).toFixed(1) : '--';
+            }
             const avgEl = document.getElementById('avgDuration');
             if (avgEl) avgEl.textContent = formatDuration(data.summary.avgDuration);
+
+            renderDeltaBadge('pvDelta', data.summary.pv, data.summary.prevPv, false);
+            renderDeltaBadge('uvDelta', data.summary.uv, data.summary.prevUv, false);
+            renderDeltaBadge('bounceDelta', data.summary.bounceRate, data.summary.prevBounceRate, true);
+            renderDeltaBadge('durationDelta', data.summary.avgDuration, data.summary.prevAvgDuration, false);
 
             renderChart(data.chartData);
 
@@ -365,9 +438,10 @@ export const getDashboardJs = (
             renderTable('topSources-list', data.topSources, ['key', 'count'], 'source', '3');
             renderTable('topReferrers-list', data.topReferrers, ['key', 'count'], null, '3');
             renderTable('topCountries-list', data.topCountries, ['key', 'count'], 'country', '3');
+            renderTable('topEvents-list', data.topEvents || [], ['key', 'count'], 'event', '3');
             renderTable('topDevices-list', data.topDevices, ['key', 'count'], 'device', '3');
-            renderTable('topOS-list', data.topOS, ['key', 'count'], 'os', '2');
-            renderTable('topBrowsers-list', data.topBrowsers, ['key', 'count'], 'browser', '2');
+            renderTable('topOS-list', data.topOS, ['key', 'count'], 'os', '3');
+            renderTable('topBrowsers-list', data.topBrowsers, ['key', 'count'], 'browser', '3');
         }
 
         function renderChart(data) {
@@ -381,12 +455,12 @@ export const getDashboardJs = (
             if (state.chartInstance) state.chartInstance.destroy();
             if (isEmpty) return;
 
-            const gradientPV = ctx.createLinearGradient(0, 0, 0, 300);
-            gradientPV.addColorStop(0, 'rgba(99, 102, 241, 0.35)');
+            const gradientPV = ctx.createLinearGradient(0, 0, 0, 280);
+            gradientPV.addColorStop(0, 'rgba(99, 102, 241, 0.22)');
             gradientPV.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
 
-            const gradientUV = ctx.createLinearGradient(0, 0, 0, 300);
-            gradientUV.addColorStop(0, 'rgba(20, 184, 166, 0.35)');
+            const gradientUV = ctx.createLinearGradient(0, 0, 0, 280);
+            gradientUV.addColorStop(0, 'rgba(20, 184, 166, 0.16)');
             gradientUV.addColorStop(1, 'rgba(20, 184, 166, 0.0)');
 
             state.chartInstance = new Chart(ctx, {
@@ -399,28 +473,26 @@ export const getDashboardJs = (
                             data: data.map(d => d.pv),
                             borderColor: '#6366f1',
                             backgroundColor: gradientPV,
-                            borderWidth: 2.5,
+                            borderWidth: 2,
                             fill: true,
-                            tension: 0.38,
+                            tension: 0.32,
                             pointRadius: data.length > 35 ? 0 : 2.5,
                             pointHoverRadius: 5,
                             pointHoverBackgroundColor: '#6366f1',
-                            pointHoverBorderColor: '#ffffff',
-                            yAxisID: 'y'
+                            pointHoverBorderColor: '#ffffff'
                         },
                         {
                             label: translations[state.lang].chartLabelUv || 'Visitors',
                             data: data.map(d => d.uv),
                             borderColor: '#14b8a6',
                             backgroundColor: gradientUV,
-                            borderWidth: 2.5,
+                            borderWidth: 2,
                             fill: true,
-                            tension: 0.38,
+                            tension: 0.32,
                             pointRadius: data.length > 35 ? 0 : 2.5,
                             pointHoverRadius: 5,
                             pointHoverBackgroundColor: '#14b8a6',
-                            pointHoverBorderColor: '#ffffff',
-                            yAxisID: 'y1'
+                            pointHoverBorderColor: '#ffffff'
                         }
                     ]
                 },
@@ -431,15 +503,19 @@ export const getDashboardJs = (
                     plugins: {
                         legend: {
                             display: true,
+                            align: 'end',
                             labels: {
                                 color: isDark ? '#9ca3af' : '#4b5563',
                                 usePointStyle: true,
-                                boxWidth: 8,
+                                pointStyle: 'circle',
+                                boxWidth: 6,
+                                boxHeight: 6,
+                                padding: 16,
                                 font: { family: "'Inter', sans-serif", size: 12, weight: '600' }
                             }
                         },
                         tooltip: {
-                            backgroundColor: isDark ? 'rgba(17, 24, 39, 0.92)' : 'rgba(255, 255, 255, 0.95)',
+                            backgroundColor: isDark ? 'rgba(17, 24, 39, 0.94)' : 'rgba(255, 255, 255, 0.96)',
                             titleColor: isDark ? '#f3f4f6' : '#111827',
                             bodyColor: isDark ? '#d1d5db' : '#4b5563',
                             borderColor: isDark ? '#374151' : '#e5e7eb',
@@ -469,24 +545,13 @@ export const getDashboardJs = (
                             position: 'left',
                             beginAtZero: true,
                             grid: {
-                                color: isDark ? 'rgba(55, 65, 81, 0.5)' : 'rgba(229, 231, 235, 0.7)',
+                                color: isDark ? 'rgba(55, 65, 81, 0.45)' : 'rgba(229, 231, 235, 0.7)',
                                 borderDash: [4, 4],
                                 drawBorder: false
                             },
                             ticks: {
-                                color: '#6366f1',
-                                maxTicksLimit: 5,
-                                font: { family: "'Inter', sans-serif", size: 11 }
-                            }
-                        },
-                        y1: {
-                            type: 'linear',
-                            display: true,
-                            position: 'right',
-                            beginAtZero: true,
-                            grid: { drawOnChartArea: false },
-                            ticks: {
-                                color: '#14b8a6',
+                                color: isDark ? '#9ca3af' : '#6b7280',
+                                precision: 0,
                                 maxTicksLimit: 5,
                                 font: { family: "'Inter', sans-serif", size: 11 }
                             }
@@ -518,14 +583,27 @@ export const getDashboardJs = (
                 let displayKey = escapeHtml(key);
                 let icon = '';
 
-                if (type === 'country') icon = getFlagEmoji(key);
-                else if (type === 'os') icon = getOSIcon(key);
+                if (type === 'country') {
+                    icon = getFlagEmoji(key);
+                    displayKey = escapeHtml(formatCountryName(key));
+                } else if (type === 'os') icon = getOSIcon(key);
                 else if (type === 'browser') icon = getBrowserIcon(key);
                 else if (type === 'device') icon = getDeviceIcon(key);
                 else if (type === 'source') icon = getSourceIcon(key);
+                else if (type === 'event') icon = Icons.ui.bolt;
                 else if (type === 'link') {
                     if (key.startsWith('http')) {
-                        displayKey = '<a href="' + escapeHtml(key) + '" target="_blank" rel="noopener noreferrer" class="hover:text-indigo-500 hover:underline truncate">' + escapeHtml(key) + '</a>';
+                        const filteredDomain = document.getElementById('domainFilter')?.value;
+                        let label = key;
+                        let hostBadge = '';
+                        try {
+                            const parsed = new URL(key);
+                            label = (parsed.pathname || '/') + parsed.search;
+                            if (!filteredDomain) {
+                                hostBadge = '<span class="ml-1.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 flex-shrink-0">' + escapeHtml(parsed.hostname) + '</span>';
+                            }
+                        } catch {}
+                        displayKey = '<a href="' + escapeHtml(key) + '" target="_blank" rel="noopener noreferrer" class="hover:text-indigo-500 hover:underline truncate">' + escapeHtml(label) + '</a>' + hostBadge;
                         icon = Icons.ui.externalLink;
                     }
                 }
@@ -540,7 +618,7 @@ export const getDashboardJs = (
                            '<div class="bar-bg" style="width: ' + barPct + '%"></div>' +
                            '<div class="relative z-10 flex items-center w-full min-w-0 gap-2">' +
                                (icon ? '<span class="flex-shrink-0 flex items-center">' + icon + '</span>' : '') +
-                               '<span class="truncate text-xs sm:text-sm font-medium text-gray-800 dark:text-gray-100">' + displayKey + '</span>' +
+                               '<span class="truncate flex items-center text-xs sm:text-sm font-medium text-gray-800 dark:text-gray-100 min-w-0">' + displayKey + '</span>' +
                            '</div>' +
                        '</div>' +
                        '<div class="py-2.5 px-3 text-right text-xs sm:text-sm font-semibold font-mono tabular-nums text-gray-700 dark:text-gray-200">' + val.toLocaleString() + shareHtml + '</div>' +
@@ -556,6 +634,20 @@ export const getDashboardJs = (
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
+        }
+
+        const regionFormatters = {};
+        function formatCountryName(code) {
+            if (!code || code.length !== 2 || code === 'XX') return translations[state.lang].unknown;
+            const locale = state.lang === 'zh' ? 'zh-Hans' : 'en';
+            try {
+                if (!regionFormatters[locale] && typeof Intl !== 'undefined' && Intl.DisplayNames) {
+                    regionFormatters[locale] = new Intl.DisplayNames([locale], { type: 'region' });
+                }
+                const name = regionFormatters[locale]?.of(code.toUpperCase());
+                if (name && name !== code.toUpperCase()) return name + ' (' + code.toUpperCase() + ')';
+            } catch {}
+            return code.toUpperCase();
         }
 
         function getFlagEmoji(code) {
@@ -642,7 +734,9 @@ export const getDashboardJs = (
                 }
             });
             const exportBtn = document.getElementById('exportBtn');
-            if (exportBtn) exportBtn.title = translations[state.lang].exportCsv;
+            if (exportBtn) exportBtn.title = translations[state.lang].exportReport;
+            const snippetBtn = document.getElementById('snippetBtn');
+            if (snippetBtn) snippetBtn.title = translations[state.lang].trackingCode;
             const refreshBtn = document.getElementById('refreshToggle');
             if (refreshBtn) {
                 refreshBtn.title = state.autoRefreshTimer
@@ -715,6 +809,7 @@ export const getDashboardJs = (
             });
             const domainMenu = document.getElementById('domainFilterMenu');
             const timeMenu = document.getElementById('timeRangeMenu');
+            const exportMenu = document.getElementById('exportMenu');
             if (domainMenu !== exceptMenu) {
                 document.getElementById('domainFilterBtn')?.setAttribute('aria-expanded', 'false');
                 document.getElementById('domainFilterIcon')?.classList.remove('rotate-180');
@@ -722,6 +817,9 @@ export const getDashboardJs = (
             if (timeMenu !== exceptMenu) {
                 document.getElementById('timeRangeBtn')?.setAttribute('aria-expanded', 'false');
                 document.getElementById('timeRangeIcon')?.classList.remove('rotate-180');
+            }
+            if (exportMenu !== exceptMenu) {
+                document.getElementById('exportBtn')?.setAttribute('aria-expanded', 'false');
             }
         }
 
@@ -763,11 +861,13 @@ export const getDashboardJs = (
 
             setupDropdown('domainFilterBtn', 'domainFilterMenu', 'domainFilterIcon');
             setupDropdown('timeRangeBtn', 'timeRangeMenu', 'timeRangeIcon');
+            setupDropdown('exportBtn', 'exportMenu', null);
 
             document.addEventListener('click', () => closeAllDropdowns());
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     closeAllDropdowns();
+                    document.getElementById('snippetModal')?.classList.add('hidden');
                     const closeBtn = document.getElementById('authCloseBtn');
                     if (closeBtn && !closeBtn.classList.contains('hidden')) {
                         document.getElementById('authModal')?.classList.add('hidden');
@@ -858,43 +958,92 @@ export const getDashboardJs = (
                 }
             });
 
-            const exportBtn = document.getElementById('exportBtn');
-            if (exportBtn) {
-                exportBtn.addEventListener('click', async () => {
-                    if (!REQUIRE_AUTH) {
+            async function copyText(text, okMsg) {
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(text);
+                    } else {
+                        const ta = document.createElement('textarea');
+                        ta.value = text;
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        const ok = document.execCommand('copy');
+                        document.body.removeChild(ta);
+                        if (!ok) throw new Error('Copy failed');
+                    }
+                    showDashToast(okMsg || translations[state.lang].scriptCopied, false);
+                    return true;
+                } catch {
+                    showDashToast(state.lang === 'zh' ? '复制失败，请手动复制' : 'Copy failed', true);
+                    return false;
+                }
+            }
+
+            async function triggerExport(format) {
+                closeAllDropdowns();
+                if (!REQUIRE_AUTH) {
+                    showDashToast(translations[state.lang].exportNeedKey, true);
+                    return;
+                }
+                const range = document.getElementById('timeRange').value;
+                const domain = document.getElementById('domainFilter').value;
+                const apiKey = safeLocalStorage.getItem('mh_api_key');
+                const params = new URLSearchParams({ range, format });
+                if (domain) params.append('domain', domain);
+
+                try {
+                    const headers = apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {};
+                    const res = await fetch('/api/admin/export?' + params.toString(), { headers });
+                    if (res.status === 403) {
                         showDashToast(translations[state.lang].exportNeedKey, true);
                         return;
                     }
-                    const range = document.getElementById('timeRange').value;
-                    const domain = document.getElementById('domainFilter').value;
-                    const apiKey = safeLocalStorage.getItem('mh_api_key');
-                    const params = new URLSearchParams({ range, format: 'csv' });
-                    if (domain) params.append('domain', domain);
-
-                    try {
-                        const headers = apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {};
-                        const res = await fetch('/api/admin/export?' + params.toString(), { headers });
-                        if (res.status === 403) {
-                            showDashToast(translations[state.lang].exportNeedKey, true);
-                            return;
-                        }
-                        if (res.status === 401) return showAuthModal(false, true);
-                        if (!res.ok) throw new Error('Export failed');
-                        const blob = await res.blob();
-                        const url = window.URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = \`mhanalytics-export-\${range}.csv\`;
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        window.URL.revokeObjectURL(url);
-                        showDashToast(translations[state.lang].exportSuccess, false);
-                    } catch {
-                        showDashToast(translations[state.lang].exportFailed, true);
-                    }
-                });
+                    if (res.status === 401) return showAuthModal(false, true);
+                    if (!res.ok) throw new Error('Export failed');
+                    const blob = await res.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = \`mhanalytics-export-\${range}.\${format}\`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    showDashToast(translations[state.lang].exportSuccess, false);
+                } catch {
+                    showDashToast(translations[state.lang].exportFailed, true);
+                }
             }
+
+            document.getElementById('exportCsvBtn')?.addEventListener('click', () => triggerExport('csv'));
+            document.getElementById('exportJsonBtn')?.addEventListener('click', () => triggerExport('json'));
+
+            const origin = window.location.origin;
+            const scriptSnippet = '<script defer src="' + origin + '/tracker.js" data-endpoint="' + origin + '/api/event"></' + 'script>';
+            const eventSnippet = "window.mh?.track('signup', { plan: 'pro' });";
+            const badgeSnippet = '<span data-mh-stat="pv">-</span>\\n<span data-mh-stat="uv">-</span>\\n<span data-mh-stat="site-pv">-</span>';
+
+            const snippetModal = document.getElementById('snippetModal');
+            document.getElementById('snippetBtn')?.addEventListener('click', () => {
+                closeAllDropdowns();
+                const sEl = document.getElementById('modalScriptCode');
+                const bEl = document.getElementById('modalBadgeCode');
+                if (sEl) sEl.textContent = scriptSnippet;
+                if (bEl) bEl.textContent = badgeSnippet;
+                snippetModal?.classList.remove('hidden');
+            });
+            document.getElementById('snippetCloseBtn')?.addEventListener('click', () => {
+                snippetModal?.classList.add('hidden');
+            });
+            snippetModal?.addEventListener('click', (e) => {
+                if (e.target === snippetModal) snippetModal.classList.add('hidden');
+            });
+
+            document.getElementById('copyModalScriptBtn')?.addEventListener('click', () => copyText(scriptSnippet));
+            document.getElementById('copyModalEventBtn')?.addEventListener('click', () => copyText(eventSnippet));
+            document.getElementById('copyModalBadgeBtn')?.addEventListener('click', () => copyText(badgeSnippet));
 
             document.getElementById('authForm').addEventListener('submit', () => {
                 const input = document.getElementById('authKey');
@@ -912,26 +1061,9 @@ export const getDashboardJs = (
             const copyBtn = document.getElementById('copyScriptBtn');
             if (copyBtn) {
                 copyBtn.addEventListener('click', async () => {
-                    const origin = window.location.origin;
-                    const code = '<script defer src="' + origin + '/tracker.js" data-endpoint="' + origin + '/api/event"></' + 'script>';
-                    try {
-                        if (navigator.clipboard && navigator.clipboard.writeText) {
-                            await navigator.clipboard.writeText(code);
-                        } else {
-                            const ta = document.createElement('textarea');
-                            ta.value = code;
-                            ta.style.position = 'fixed';
-                            ta.style.opacity = '0';
-                            document.body.appendChild(ta);
-                            ta.select();
-                            if (!document.execCommand('copy')) throw new Error('Copy failed');
-                            document.body.removeChild(ta);
-                        }
+                    if (await copyText(scriptSnippet)) {
                         copyBtn.textContent = translations[state.lang].scriptCopied;
-                        showDashToast(translations[state.lang].scriptCopied, false);
                         setTimeout(() => { copyBtn.textContent = translations[state.lang].copyScript; }, 2000);
-                    } catch {
-                        showDashToast(state.lang === 'zh' ? '复制失败，请手动复制' : 'Copy failed', true);
                     }
                 });
             }
