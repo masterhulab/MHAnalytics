@@ -482,6 +482,15 @@ describe('Auth, Admin APIs, CSV injection defense, and SSR HTML/JS', () => {
         assert.ok(adminHtml.includes('overflow-x: clip;'));
         assert.ok(adminHtml.includes('.toast-error .toast-content span:first-child'));
         assert.ok(adminHtml.includes('noVariables'));
+        assert.ok(adminHtml.includes('.setting-row'));
+        assert.ok(adminHtml.includes('<select id="tzOffsetInput"'));
+        assert.ok(adminHtml.includes('name="showEvents"'));
+        assert.ok(adminHtml.includes('id="integration"'));
+        assert.ok(adminHtml.includes('id="dbOverviewStats"'));
+        assert.ok(adminHtml.includes('id="retentionSelect"'));
+        assert.ok(adminHtml.includes('class="min-w-0 space-y-10"'));
+        assert.equal(adminHtml.includes('.list-item {'), false);
+        assert.equal(adminHtml.includes('.glass-fab'), false);
         const sidebarBaseIdx = adminHtml.indexOf('.sidebar {\n');
         const sidebarHideIdx = adminHtml.indexOf('.sidebar { display: none; }');
         assert.ok(sidebarBaseIdx > 0 && sidebarHideIdx > sidebarBaseIdx, 'mobile .sidebar hide rule must follow base .sidebar');

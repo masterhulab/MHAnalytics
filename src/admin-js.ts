@@ -26,7 +26,7 @@ export const getAdminJs = (requireAuth: boolean) => `
                 authorName: 'Author Name',
                 apiKey: 'API Key / Admin Password',
                 apiKeyDesc: 'Used for unlocking the dashboard and this admin panel.',
-                tzOffset: 'Timezone Offset (Hours)',
+                tzOffset: 'Timezone Offset',
                 allowedOrigins: 'Allowed Origins (CORS)',
                 allowedOriginsDesc: 'Comma-separated domains allowed to report (e.g. *, https://*.example.com).',
                 displaySettings: 'Display Settings',
@@ -38,6 +38,13 @@ export const getAdminJs = (requireAuth: boolean) => `
                 showBrowsers: 'Show Browser Distribution',
                 showSources: 'Show Channel Analysis',
                 showDevices: 'Show Device Category',
+                showEvents: 'Show Custom Events',
+                integration: 'Integration',
+                integrationDesc: 'Copy these snippets to connect any website, SPA, or static blog.',
+                basicScript: 'Basic Script',
+                customEventSnippet: 'Custom Event',
+                publicBadgeSnippet: 'Public Counter Badge',
+                copy: 'Copy',
                 dbVariables: 'Database Variables',
                 key: 'Key',
                 value: 'Value',
@@ -46,14 +53,20 @@ export const getAdminJs = (requireAuth: boolean) => `
                 ignoreIps: 'Ignore IPs',
                 ignorePaths: 'Ignore Paths',
                 maintenance: 'Maintenance',
+                dbVisits: 'Page Views',
+                dbEvents: 'Custom Events',
+                dbDomains: 'Domains',
+                dbOldest: 'Oldest Record',
+                retentionPeriod: 'Retention Period',
                 clearData: 'Clear Data',
                 clearDesc: 'Wipe all records from the visits table.',
                 cleanOldData: 'Clean Old Data',
-                cleanOldDesc: 'Clean records older than 180 days to free D1 space.',
-                clean180d: 'Clean 180d+',
+                cleanOldDesc: 'Delete records older than the selected retention period.',
+                cleanDaysBtn: 'Clean {days}d+',
                 optimize: 'Optimize',
                 optimizeDesc: 'Run PRAGMA optimize to tune query plans and indexes.',
                 saveAll: 'Save Changes',
+                saveShort: 'Save',
                 saved: 'Settings saved!',
                 failed: 'Failed to save',
                 unauthorized: 'Unauthorized: please re-authenticate',
@@ -63,7 +76,7 @@ export const getAdminJs = (requireAuth: boolean) => `
                 confirmBtn: 'Confirm',
                 cancel: 'Cancel',
                 confirmClear: 'Wipe all visit data? This cannot be undone!',
-                confirmCleanOld: 'Delete visit records older than 180 days?',
+                confirmCleanDays: 'Delete visit records older than {days} days?',
                 confirmOptimize: 'Run database optimization?',
                 confirmDelete: 'Delete variable "{key}"?',
                 noVariables: 'No variables found'
@@ -77,7 +90,7 @@ export const getAdminJs = (requireAuth: boolean) => `
                 authorName: '作者名称',
                 apiKey: 'API Key / 管理密码',
                 apiKeyDesc: '用于解锁仪表盘和此管理面板。',
-                tzOffset: '时区偏移 (小时)',
+                tzOffset: '时区偏移',
                 allowedOrigins: '允许的来源 (CORS)',
                 allowedOriginsDesc: '允许上报数据的域名列表，逗号分隔（如 * 或 https://*.example.com）。',
                 displaySettings: '显示设置',
@@ -89,6 +102,13 @@ export const getAdminJs = (requireAuth: boolean) => `
                 showBrowsers: '显示浏览器分布',
                 showSources: '显示渠道分析',
                 showDevices: '显示设备分类',
+                showEvents: '显示自定义事件',
+                integration: '接入代码',
+                integrationDesc: '复制以下代码即可接入任意网站、SPA 应用或静态博客。',
+                basicScript: '基础统计脚本',
+                customEventSnippet: '自定义事件上报',
+                publicBadgeSnippet: '公开统计徽章',
+                copy: '复制',
                 dbVariables: '数据库变量',
                 key: '键',
                 value: '值',
@@ -97,14 +117,20 @@ export const getAdminJs = (requireAuth: boolean) => `
                 ignoreIps: '忽略 IP',
                 ignorePaths: '忽略路径',
                 maintenance: '系统维护',
+                dbVisits: '访问记录',
+                dbEvents: '自定义事件',
+                dbDomains: '站点域名',
+                dbOldest: '最早记录',
+                retentionPeriod: '保留天数',
                 clearData: '清空数据',
                 clearDesc: '抹除 visits 表中的所有记录。',
                 cleanOldData: '清理历史数据',
-                cleanOldDesc: '清理 180 天前的历史记录以释放 D1 空间。',
-                clean180d: '清理180天前',
+                cleanOldDesc: '按所选保留期清理历史记录以释放 D1 空间。',
+                cleanDaysBtn: '清理 {days} 天前',
                 optimize: '优化数据库',
                 optimizeDesc: '运行 PRAGMA optimize 优化查询计划与索引。',
                 saveAll: '保存所有更改',
+                saveShort: '保存',
                 saved: '设置已保存！',
                 failed: '保存失败',
                 unauthorized: '未授权，请重新验证密钥',
@@ -114,7 +140,7 @@ export const getAdminJs = (requireAuth: boolean) => `
                 confirmBtn: '确认执行',
                 cancel: '取消',
                 confirmClear: '确定要抹除所有访问数据吗？此操作无法撤销！',
-                confirmCleanOld: '确定清理 180 天前的所有历史访问记录吗？',
+                confirmCleanDays: '确定清理 {days} 天前的所有历史访问记录吗？',
                 confirmOptimize: '确定要运行数据库优化吗？',
                 confirmDelete: '确定要删除变量 "{key}" 吗？',
                 noVariables: '暂无变量'
@@ -134,6 +160,8 @@ export const getAdminJs = (requireAuth: boolean) => `
             showBrowsers: true,
             showSources: true,
             showDevices: true,
+            showEvents: true,
+            retentionDays: '180',
             ignoreIps: '',
             ignorePaths: '/admin, /login'
         };
@@ -288,9 +316,37 @@ export const getAdminJs = (requireAuth: boolean) => `
             }
         }
 
+        function renderDbStats() {
+            const stats = state.settings._stats;
+            if (!stats) return;
+            const vEl = document.getElementById('statTotalVisits');
+            const eEl = document.getElementById('statTotalEvents');
+            const dEl = document.getElementById('statTotalDomains');
+            const oEl = document.getElementById('statOldestVisit');
+            if (vEl) vEl.textContent = (stats.totalVisits || 0).toLocaleString();
+            if (eEl) eEl.textContent = (stats.totalEvents || 0).toLocaleString();
+            if (dEl) dEl.textContent = (stats.totalDomains || 0).toLocaleString();
+            if (oEl) oEl.textContent = stats.oldestVisit ? String(stats.oldestVisit).slice(0, 10) : '--';
+        }
+
+        function updateRetentionUI() {
+            const sel = document.getElementById('retentionSelect');
+            const label = document.getElementById('cleanOldBtnLabel');
+            if (!sel) return;
+            Array.from(sel.options).forEach(opt => {
+                const d = opt.value;
+                opt.textContent = state.lang === 'zh' ? d + ' 天' : d + ' days';
+            });
+            if (label) {
+                label.textContent = t('cleanDaysBtn', { days: sel.value || '180' });
+            }
+        }
+
         function renderAll() {
             updateLangUI();
             populateForm();
+            renderDbStats();
+            updateRetentionUI();
             renderVariables();
         }
 
@@ -318,10 +374,25 @@ export const getAdminJs = (requireAuth: boolean) => `
 
         function populateForm() {
             Object.keys(state.settings).forEach(key => {
+                if (key.startsWith('_')) return;
                 const inputs = document.querySelectorAll(\`[name="\${key}"]\`);
                 inputs.forEach(input => {
                     if (input.type === 'checkbox') {
                         input.checked = state.settings[key] === true || state.settings[key] === 'true';
+                    } else if (input.tagName === 'SELECT') {
+                        const val = state.settings[key] == null ? '' : String(state.settings[key]);
+                        if (val && !Array.from(input.options).some(o => o.value === val)) {
+                            const opt = document.createElement('option');
+                            opt.value = val;
+                            opt.textContent = key === 'retentionDays'
+                                ? (state.lang === 'zh' ? val + ' 天' : val + ' days')
+                                : val;
+                            input.appendChild(opt);
+                            Array.from(input.options)
+                                .sort((a, b) => Number(a.value) - Number(b.value))
+                                .forEach(o => input.appendChild(o));
+                        }
+                        input.value = val;
                     } else {
                         input.value = state.settings[key] == null ? '' : String(state.settings[key]);
                     }
@@ -454,7 +525,7 @@ export const getAdminJs = (requireAuth: boolean) => `
             });
 
             const updated = { ...state.settings };
-            document.querySelectorAll('#settingsForm input, #settingsForm textarea').forEach(el => {
+            document.querySelectorAll('#settingsForm input, #settingsForm textarea, #settingsForm select').forEach(el => {
                 if (el.id.startsWith('newVar')) return;
                 if (el.type === 'checkbox') updated[el.name] = el.checked;
                 else if (el.name) updated[el.name] = el.value.trim();
@@ -607,8 +678,10 @@ export const getAdminJs = (requireAuth: boolean) => `
                 });
                 if (res.status === 403) showToast(t('needApiKey'), true);
                 else if (res.status === 401) showToast(t('unauthorized'), true);
-                else if (res.ok) showToast(state.lang === 'zh' ? '操作成功' : 'Success!');
-                else showToast(state.lang === 'zh' ? '操作失败' : 'Action failed', true);
+                else if (res.ok) {
+                    showToast(state.lang === 'zh' ? '操作成功' : 'Success!');
+                    if (action === 'clearData') fetchSettings();
+                } else showToast(state.lang === 'zh' ? '操作失败' : 'Action failed', true);
             } catch {
                 showToast(t('networkError'), true);
             } finally {
@@ -618,7 +691,9 @@ export const getAdminJs = (requireAuth: boolean) => `
         };
 
         window.cleanOldData = async (btn) => {
-            if (!await openConfirmDialog(t('confirmCleanOld'), true)) return;
+            const sel = document.getElementById('retentionSelect');
+            const days = Math.max(7, parseInt(sel ? sel.value : '180', 10) || 180);
+            if (!await openConfirmDialog(t('confirmCleanDays', { days }), true)) return;
 
             const originalHtml = btn.innerHTML;
             btn.innerHTML = ICONS.loading + ' <span>' + (state.lang === 'zh' ? '清理中...' : 'Cleaning...') + '</span>';
@@ -632,7 +707,7 @@ export const getAdminJs = (requireAuth: boolean) => `
                 const res = await fetch('/api/admin/cleanOldData', {
                     method: 'POST',
                     headers,
-                    body: JSON.stringify({ days: 180 })
+                    body: JSON.stringify({ days })
                 });
                 if (res.status === 403) {
                     showToast(t('needApiKey'), true);
@@ -645,6 +720,7 @@ export const getAdminJs = (requireAuth: boolean) => `
                 const result = await res.json();
                 if (res.ok) {
                     showToast(state.lang === 'zh' ? \`已清理 \${result.deletedRows || 0} 条历史记录\` : \`Deleted \${result.deletedRows || 0} old records\`);
+                    fetchSettings();
                 } else {
                     showToast(state.lang === 'zh' ? '清理失败' : 'Cleaning failed', true);
                 }
@@ -656,7 +732,21 @@ export const getAdminJs = (requireAuth: boolean) => `
             }
         };
 
-        document.querySelectorAll('#settingsForm input, #settingsForm textarea').forEach(el => {
+        document.getElementById('retentionSelect')?.addEventListener('change', updateRetentionUI);
+
+        const adminOrigin = window.location.origin;
+        const adminScriptSnippet = '<script defer src="' + adminOrigin + '/tracker.js" data-endpoint="' + adminOrigin + '/api/event"></' + 'script>';
+        const adminEventSnippet = "window.mh?.track('signup', { plan: 'pro' });";
+        const adminBadgeSnippet = '<span data-mh-stat="pv">-</span>\\n<span data-mh-stat="uv">-</span>\\n<span data-mh-stat="site-pv">-</span>';
+        const asEl = document.getElementById('adminScriptCode');
+        const abEl = document.getElementById('adminBadgeCode');
+        if (asEl) asEl.textContent = adminScriptSnippet;
+        if (abEl) abEl.textContent = adminBadgeSnippet;
+        document.getElementById('copyAdminScriptBtn')?.addEventListener('click', () => copyToClipboard(adminScriptSnippet));
+        document.getElementById('copyAdminEventBtn')?.addEventListener('click', () => copyToClipboard(adminEventSnippet));
+        document.getElementById('copyAdminBadgeBtn')?.addEventListener('click', () => copyToClipboard(adminBadgeSnippet));
+
+        document.querySelectorAll('#settingsForm input, #settingsForm textarea, #settingsForm select').forEach(el => {
             if (el.id && el.id.startsWith('newVar')) {
                 el.addEventListener('keydown', (e) => {
                     if (e.key === 'Enter') {
@@ -687,7 +777,7 @@ export const getAdminJs = (requireAuth: boolean) => `
         });
 
         const scrollHandler = () => {
-            const sections = ['general', 'display', 'tracking', 'database', 'maintenance'];
+            const sections = ['general', 'display', 'integration', 'tracking', 'database', 'maintenance'];
             const scrollPos = window.scrollY + 140;
 
             let current = '';
