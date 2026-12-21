@@ -491,7 +491,16 @@ describe('Auth, Admin APIs, CSV injection defense, and SSR HTML/JS', () => {
         assert.ok(adminHtml.includes('id="integration"'));
         assert.ok(adminHtml.includes('id="dbOverviewStats"'));
         assert.ok(adminHtml.includes('id="retentionSelect"'));
-        assert.ok(adminHtml.includes('class="min-w-0 space-y-10"'));
+        assert.ok(adminHtml.includes('class="min-w-0 space-y-8"'));
+        assert.ok(adminHtml.includes('.glass-nav-shell'));
+        assert.ok(adminHtml.includes('id="toggleSysVarsBtn"'));
+        assert.ok(adminHtml.includes('id="adminActiveSnippet"'));
+        assert.ok(adminHtml.includes('id="tabScript"'));
+        assert.ok(adminHtml.includes('.btn-warning'));
+        assert.ok(adminHtml.includes('.btn-neutral'));
+        assert.equal(adminHtml.includes('.mesh-ball'), false);
+        assert.equal(adminHtml.includes('.section-title::before'), false);
+        assert.equal(adminHtml.includes('divide-y sm:divide-y-0'), false);
         assert.equal(adminHtml.includes('.list-item {'), false);
         assert.equal(adminHtml.includes('.glass-fab'), false);
         const sidebarBaseIdx = adminHtml.indexOf('.sidebar {\n');

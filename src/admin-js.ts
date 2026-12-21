@@ -30,20 +30,22 @@ export const getAdminJs = (requireAuth: boolean) => `
                 allowedOrigins: 'Allowed Origins (CORS)',
                 allowedOriginsDesc: 'Comma-separated domains allowed to report (e.g. *, https://*.example.com).',
                 displaySettings: 'Display Settings',
-                showChart: 'Show Traffic Chart',
-                showPages: 'Show Top Pages',
-                showReferrers: 'Show Referrers',
-                showCountries: 'Show Countries',
-                showOS: 'Show OS Distribution',
-                showBrowsers: 'Show Browser Distribution',
-                showSources: 'Show Channel Analysis',
-                showDevices: 'Show Device Category',
-                showEvents: 'Show Custom Events',
+                showChart: 'Traffic Chart',
+                showPages: 'Top Pages',
+                showReferrers: 'Referrers',
+                showCountries: 'Countries',
+                showOS: 'OS',
+                showBrowsers: 'Browsers',
+                showSources: 'Channels',
+                showDevices: 'Devices',
+                showEvents: 'Custom Events',
                 integration: 'Integration',
-                integrationDesc: 'Copy these snippets to connect any website, SPA, or static blog.',
                 basicScript: 'Basic Script',
                 customEventSnippet: 'Custom Event',
-                publicBadgeSnippet: 'Public Counter Badge',
+                publicBadgeSnippet: 'Counter Badge',
+                scriptHint: 'Add this snippet to your site <head> or <body> to track pageviews and duration.',
+                eventHint: 'Call window.mh?.track() anywhere in your app to record custom events.',
+                badgeHint: 'Add data-mh-stat attributes to display live page or site counters.',
                 copy: 'Copy',
                 dbVariables: 'Database Variables',
                 key: 'Key',
@@ -51,7 +53,13 @@ export const getAdminJs = (requireAuth: boolean) => `
                 actions: 'Actions',
                 filterRules: 'Filter Rules',
                 ignoreIps: 'Ignore IPs',
+                ignoreIpsDesc: 'Comma-separated IPs excluded from tracking.',
                 ignorePaths: 'Ignore Paths',
+                ignorePathsDesc: 'Comma-separated path prefixes to skip.',
+                addVarHint: 'Custom keys are stored in D1 settings. Press Enter to add quickly.',
+                noCustomVars: 'No custom variables yet. Built-in settings are collapsed above.',
+                showSysVars: 'Show built-in ({count})',
+                hideSysVars: 'Hide built-in',
                 maintenance: 'Maintenance',
                 dbVisits: 'Page Views',
                 dbEvents: 'Custom Events',
@@ -67,6 +75,7 @@ export const getAdminJs = (requireAuth: boolean) => `
                 optimizeDesc: 'Run PRAGMA optimize to tune query plans and indexes.',
                 saveAll: 'Save Changes',
                 saveShort: 'Save',
+                unsaved: 'Unsaved changes',
                 saved: 'Settings saved!',
                 failed: 'Failed to save',
                 unauthorized: 'Unauthorized: please re-authenticate',
@@ -94,20 +103,22 @@ export const getAdminJs = (requireAuth: boolean) => `
                 allowedOrigins: '允许的来源 (CORS)',
                 allowedOriginsDesc: '允许上报数据的域名列表，逗号分隔（如 * 或 https://*.example.com）。',
                 displaySettings: '显示设置',
-                showChart: '显示流量图表',
-                showPages: '显示热门页面',
-                showReferrers: '显示来源分析',
-                showCountries: '显示国家/地区',
-                showOS: '显示操作系统分布',
-                showBrowsers: '显示浏览器分布',
-                showSources: '显示渠道分析',
-                showDevices: '显示设备分类',
-                showEvents: '显示自定义事件',
+                showChart: '流量图表',
+                showPages: '热门页面',
+                showReferrers: '来源域名',
+                showCountries: '国家/地区',
+                showOS: '操作系统',
+                showBrowsers: '浏览器',
+                showSources: '渠道分析',
+                showDevices: '设备分类',
+                showEvents: '自定义事件',
                 integration: '接入代码',
-                integrationDesc: '复制以下代码即可接入任意网站、SPA 应用或静态博客。',
                 basicScript: '基础统计脚本',
-                customEventSnippet: '自定义事件上报',
+                customEventSnippet: '自定义事件',
                 publicBadgeSnippet: '公开统计徽章',
+                scriptHint: '添加到网站 <head> 或 <body> 中，自动采集访问量、停留时长与 SPA 路由切换。',
+                eventHint: '在业务代码中调用 window.mh?.track() 上报自定义事件。',
+                badgeHint: '在 HTML 元素上添加 data-mh-stat 属性即可自动填充实时访问计数。',
                 copy: '复制',
                 dbVariables: '数据库变量',
                 key: '键',
@@ -115,7 +126,13 @@ export const getAdminJs = (requireAuth: boolean) => `
                 actions: '操作',
                 filterRules: '过滤规则',
                 ignoreIps: '忽略 IP',
+                ignoreIpsDesc: '逗号分隔，列出的 IP 不会被计入统计。',
                 ignorePaths: '忽略路径',
+                ignorePathsDesc: '逗号分隔，匹配前缀的路径将被忽略。',
+                addVarHint: '自定义键值保存在 D1 settings 表中，按回车可快速添加。',
+                noCustomVars: '暂无自定义变量，内置配置项已在上方折叠。',
+                showSysVars: '显示内置项 ({count})',
+                hideSysVars: '隐藏内置项',
                 maintenance: '系统维护',
                 dbVisits: '访问记录',
                 dbEvents: '自定义事件',
@@ -131,6 +148,7 @@ export const getAdminJs = (requireAuth: boolean) => `
                 optimizeDesc: '运行 PRAGMA optimize 优化查询计划与索引。',
                 saveAll: '保存所有更改',
                 saveShort: '保存',
+                unsaved: '有未保存的更改',
                 saved: '设置已保存！',
                 failed: '保存失败',
                 unauthorized: '未授权，请重新验证密钥',
@@ -172,10 +190,19 @@ export const getAdminJs = (requireAuth: boolean) => `
             removeItem: (key) => { try { localStorage.removeItem(key); } catch {} }
         };
 
+        const SYSTEM_KEYS = new Set([
+            'siteName', 'authorName', 'tzOffset', 'allowedOrigins',
+            'ignoreIps', 'ignorePaths', 'retentionDays',
+            'showChart', 'showPages', 'showReferrers', 'showCountries',
+            'showOS', 'showBrowsers', 'showSources', 'showDevices', 'showEvents'
+        ]);
+
         const state = {
             settings: { ...DEFAULT_SETTINGS },
             loading: true,
             dirty: false,
+            showSystemVars: false,
+            activeSnippetTab: 'script',
             lang: safeLocalStorage.getItem('mh_lang') || ((navigator.language || '').startsWith('zh') ? 'zh' : 'en')
         };
 
@@ -197,6 +224,8 @@ export const getAdminJs = (requireAuth: boolean) => `
                 const btn = document.getElementById(id);
                 if (btn) btn.classList.toggle('dirty', flag);
             });
+            const badge = document.getElementById('dirtyBadge');
+            if (badge) badge.classList.toggle('hidden', !flag);
         };
 
         const t = (key, data = {}) => {
@@ -347,6 +376,7 @@ export const getAdminJs = (requireAuth: boolean) => `
             populateForm();
             renderDbStats();
             updateRetentionUI();
+            renderSnippetTab();
             renderVariables();
         }
 
@@ -405,20 +435,34 @@ export const getAdminJs = (requireAuth: boolean) => `
             if (!varList) return;
             varList.innerHTML = '';
 
-            const keys = Object.keys(state.settings)
+            const allKeys = Object.keys(state.settings)
                 .filter(k => !k.startsWith('_') && !(k === 'apiKey' && !state.settings._hasApiKey))
                 .sort();
+            const sysCount = allKeys.filter(k => SYSTEM_KEYS.has(k)).length;
+            const toggleBtn = document.getElementById('toggleSysVarsBtn');
+            if (toggleBtn) {
+                toggleBtn.textContent = state.showSystemVars
+                    ? t('hideSysVars')
+                    : t('showSysVars', { count: sysCount });
+            }
+
+            const keys = state.showSystemVars
+                ? allKeys
+                : allKeys.filter(k => !SYSTEM_KEYS.has(k));
+
             if (keys.length === 0) {
-                varList.innerHTML = '<div class="p-8 text-center text-[var(--text-muted)] text-sm opacity-60">' + t('noVariables') + '</div>';
+                const msg = state.showSystemVars ? t('noVariables') : t('noCustomVars');
+                varList.innerHTML = '<div class="px-5 py-6 text-center text-slate-500 dark:text-slate-400 text-[13px]">' + msg + '</div>';
                 return;
             }
 
-            keys.forEach(key => {
+            keys.forEach((key, idx) => {
                 const row = document.createElement('div');
                 row.className = 'var-row animate-fade-in';
 
                 const iconDiv = document.createElement('div');
                 iconDiv.className = 'var-icon';
+                iconDiv.textContent = String(idx + 1);
 
                 const keyContainer = document.createElement('div');
                 keyContainer.className = 'var-key-container';
@@ -429,7 +473,6 @@ export const getAdminJs = (requireAuth: boolean) => `
                 keyContainer.appendChild(keySpan);
 
                 const isSensitive = /apiKey|APIKEY|password|SECRET/i.test(key);
-                iconDiv.innerHTML = isSensitive ? ICONS.shield : ICONS.page;
 
                 const valueContainer = document.createElement('div');
                 valueContainer.className = 'var-value-container';
@@ -442,6 +485,9 @@ export const getAdminJs = (requireAuth: boolean) => `
                     if (isMasked) {
                         valueSpan.className = 'var-value masked';
                         valueSpan.textContent = '••••••••••••••••';
+                    } else if (!valStr) {
+                        valueSpan.className = 'var-value empty-val';
+                        valueSpan.textContent = '—';
                     } else {
                         valueSpan.className = 'var-value';
                         valueSpan.textContent = valStr;
@@ -735,16 +781,41 @@ export const getAdminJs = (requireAuth: boolean) => `
         document.getElementById('retentionSelect')?.addEventListener('change', updateRetentionUI);
 
         const adminOrigin = window.location.origin;
-        const adminScriptSnippet = '<script defer src="' + adminOrigin + '/tracker.js" data-endpoint="' + adminOrigin + '/api/event"></' + 'script>';
-        const adminEventSnippet = "window.mh?.track('signup', { plan: 'pro' });";
-        const adminBadgeSnippet = '<span data-mh-stat="pv">-</span>\\n<span data-mh-stat="uv">-</span>\\n<span data-mh-stat="site-pv">-</span>';
-        const asEl = document.getElementById('adminScriptCode');
-        const abEl = document.getElementById('adminBadgeCode');
-        if (asEl) asEl.textContent = adminScriptSnippet;
-        if (abEl) abEl.textContent = adminBadgeSnippet;
-        document.getElementById('copyAdminScriptBtn')?.addEventListener('click', () => copyToClipboard(adminScriptSnippet));
-        document.getElementById('copyAdminEventBtn')?.addEventListener('click', () => copyToClipboard(adminEventSnippet));
-        document.getElementById('copyAdminBadgeBtn')?.addEventListener('click', () => copyToClipboard(adminBadgeSnippet));
+        const SNIPPETS = {
+            script: '<script defer src="' + adminOrigin + '/tracker.js" data-endpoint="' + adminOrigin + '/api/event"></' + 'script>',
+            event: "window.mh?.track('signup', { plan: 'pro' });",
+            badge: '<span data-mh-stat="pv">-</span>\\n<span data-mh-stat="uv">-</span>\\n<span data-mh-stat="site-pv">-</span>'
+        };
+        const SNIPPET_HINTS = { script: 'scriptHint', event: 'eventHint', badge: 'badgeHint' };
+
+        function renderSnippetTab() {
+            const tab = state.activeSnippetTab || 'script';
+            const codeEl = document.getElementById('adminActiveSnippet');
+            const hintEl = document.getElementById('adminSnippetHint');
+            if (codeEl) codeEl.textContent = SNIPPETS[tab] || SNIPPETS.script;
+            if (hintEl) hintEl.textContent = t(SNIPPET_HINTS[tab] || 'scriptHint');
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const isActive = btn.getAttribute('data-tab') === tab;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.activeSnippetTab = btn.getAttribute('data-tab') || 'script';
+                renderSnippetTab();
+            });
+        });
+
+        document.getElementById('copyActiveSnippetBtn')?.addEventListener('click', () => {
+            copyToClipboard(SNIPPETS[state.activeSnippetTab] || SNIPPETS.script);
+        });
+
+        document.getElementById('toggleSysVarsBtn')?.addEventListener('click', () => {
+            state.showSystemVars = !state.showSystemVars;
+            renderVariables();
+        });
 
         document.querySelectorAll('#settingsForm input, #settingsForm textarea, #settingsForm select').forEach(el => {
             if (el.id && el.id.startsWith('newVar')) {
@@ -778,22 +849,22 @@ export const getAdminJs = (requireAuth: boolean) => `
 
         const scrollHandler = () => {
             const sections = ['general', 'display', 'integration', 'tracking', 'database', 'maintenance'];
-            const scrollPos = window.scrollY + 140;
-
-            let current = '';
-            for (const id of sections) {
-                const el = document.getElementById(id);
-                if (el && scrollPos >= el.offsetTop) {
-                    current = id;
+            let current = sections[0];
+            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+                current = sections[sections.length - 1];
+            } else {
+                for (const id of sections) {
+                    const el = document.getElementById(id);
+                    if (el && el.getBoundingClientRect().top <= 160) {
+                        current = id;
+                    }
                 }
             }
 
-            if (current) {
-                document.querySelectorAll('.sidebar-item').forEach(item => {
-                    const isActive = item.getAttribute('href') === '#' + current;
-                    item.classList.toggle('active', isActive);
-                });
-            }
+            document.querySelectorAll('.sidebar-item').forEach(item => {
+                const isActive = item.getAttribute('href') === '#' + current;
+                item.classList.toggle('active', isActive);
+            });
         };
 
         window.addEventListener('scroll', scrollHandler, { passive: true });
