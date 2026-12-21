@@ -565,7 +565,7 @@ export const getDashboardJs = (
             const el = document.getElementById(id);
             if (!el) return;
             if (!data || data.length === 0) {
-                el.innerHTML = '<div class="py-12 text-center text-gray-400 text-sm">' + translations[state.lang].noData + '</div>';
+                el.innerHTML = '<div class="py-8 text-center text-slate-500 dark:text-slate-400 text-sm">' + translations[state.lang].noData + '</div>';
                 return;
             }
 
@@ -609,11 +609,11 @@ export const getDashboardJs = (
                 }
 
                 const shareHtml = colsSize === '3'
-                    ? '<span class="ml-1.5 text-[11px] text-gray-400 dark:text-gray-500">' + sharePct + '%</span>'
+                    ? '<span class="ml-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">' + sharePct + '%</span>'
                     : '';
 
-                return '<div class="data-row grid ' + gridCols + ' items-center hover:bg-indigo-50/40 dark:hover:bg-white/[0.03] border-b border-gray-100/60 dark:border-gray-800/50">' +
-                       '<div class="py-2.5 px-3 text-center text-gray-400 font-mono text-xs tabular-nums">' + (i + 1) + '</div>' +
+                return '<div class="data-row grid ' + gridCols + ' items-center hover:bg-indigo-50/40 dark:hover:bg-white/[0.03] border-b border-slate-100 dark:border-slate-800/60">' +
+                       '<div class="py-2.5 px-3 text-center text-slate-500 dark:text-slate-400 font-mono text-xs tabular-nums">' + (i + 1) + '</div>' +
                        '<div class="py-2.5 px-2 relative h-full flex items-center overflow-hidden" title="' + escapeHtml(key) + '">' +
                            '<div class="bar-bg" style="width: ' + barPct + '%"></div>' +
                            '<div class="relative z-10 flex items-center w-full min-w-0 gap-2">' +

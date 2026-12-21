@@ -17,8 +17,8 @@ const renderHead = (title: string, faviconSvg: string) => `
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${title}</title>
     <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(faviconSvg)}">
-    <meta name="theme-color" content="#F4F5F9" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#07080D" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#F6F7FB" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#090C12" media="(prefers-color-scheme: dark)">
     <meta name="description" content="Privacy-first, lightweight web analytics.">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -115,23 +115,23 @@ const renderOverlays = () => `
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
                         <span class="text-xs font-semibold text-gray-700 dark:text-gray-300" data-i18n="basicScript">Basic Script</span>
-                        <button id="copyModalScriptBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors" data-i18n="copy">Copy</button>
+                        <button id="copyModalScriptBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors" data-i18n="copy">Copy</button>
                     </div>
-                    <pre class="bg-gray-950 text-indigo-200 text-xs font-mono rounded-xl p-3.5 overflow-x-auto border border-gray-800"><code id="modalScriptCode"></code></pre>
+                    <pre class="bg-slate-50 dark:bg-slate-950/90 text-slate-800 dark:text-slate-200 text-xs font-mono rounded-xl p-3.5 overflow-x-auto border border-slate-200/90 dark:border-slate-800"><code id="modalScriptCode"></code></pre>
                 </div>
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
                         <span class="text-xs font-semibold text-gray-700 dark:text-gray-300" data-i18n="customEventSnippet">Custom Event</span>
-                        <button id="copyModalEventBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors" data-i18n="copy">Copy</button>
+                        <button id="copyModalEventBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors" data-i18n="copy">Copy</button>
                     </div>
-                    <pre class="bg-gray-950 text-emerald-200 text-xs font-mono rounded-xl p-3.5 overflow-x-auto border border-gray-800"><code id="modalEventCode">window.mh?.track('signup', { plan: 'pro' });</code></pre>
+                    <pre class="bg-slate-50 dark:bg-slate-950/90 text-slate-800 dark:text-slate-200 text-xs font-mono rounded-xl p-3.5 overflow-x-auto border border-slate-200/90 dark:border-slate-800"><code id="modalEventCode">window.mh?.track('signup', { plan: 'pro' });</code></pre>
                 </div>
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
                         <span class="text-xs font-semibold text-gray-700 dark:text-gray-300" data-i18n="publicBadgeSnippet">Public Counter Badge</span>
-                        <button id="copyModalBadgeBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors" data-i18n="copy">Copy</button>
+                        <button id="copyModalBadgeBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors" data-i18n="copy">Copy</button>
                     </div>
-                    <pre class="bg-gray-950 text-amber-200 text-xs font-mono rounded-xl p-3.5 overflow-x-auto border border-gray-800"><code id="modalBadgeCode"></code></pre>
+                    <pre class="bg-slate-50 dark:bg-slate-950/90 text-slate-800 dark:text-slate-200 text-xs font-mono rounded-xl p-3.5 overflow-x-auto border border-slate-200/90 dark:border-slate-800"><code id="modalBadgeCode"></code></pre>
                 </div>
             </div>
         </div>
@@ -139,18 +139,16 @@ const renderOverlays = () => `
 `;
 
 const renderNavbar = (appTitle: string, authorName: string) => `
-    <header class="sticky top-0 z-50 px-3 sm:px-6 lg:px-8 pt-3 md:pt-5 pb-1 bg-gradient-to-b from-[#F4F5F9]/95 via-[#F4F5F9]/70 to-transparent dark:from-[#07080D]/95 dark:via-[#07080D]/70 pointer-events-none">
+    <header class="sticky top-0 z-50 px-3 sm:px-6 lg:px-8 pt-3 md:pt-4 pb-2 bg-gradient-to-b from-[#F6F7FB]/95 via-[#F6F7FB]/75 to-transparent dark:from-[#090C12]/95 dark:via-[#090C12]/75 pointer-events-none">
         <nav class="mx-auto max-w-7xl glass-panel rounded-2xl pointer-events-auto" aria-label="Dashboard Navigation">
-            <div class="flex flex-wrap md:flex-nowrap min-h-[64px] justify-between items-center gap-3 px-4 sm:px-6 py-2.5 md:py-0">
+            <div class="flex flex-wrap md:flex-nowrap min-h-[62px] justify-between items-center gap-3 px-4 sm:px-5 py-2.5 md:py-0">
                 <div class="flex items-center gap-3 cursor-pointer group min-w-0" id="navLogo">
-                    <div class="relative w-9 h-9 sm:w-10 sm:h-10 flex-shrink-0 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform duration-300">
+                    <div class="relative w-9 h-9 flex-shrink-0 bg-gradient-to-br from-slate-800 to-indigo-600 rounded-xl flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform duration-200">
                         ${Icons.ui.logo}
-                        <div class="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-white rounded-full animate-ping opacity-75"></div>
-                        <div class="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-white rounded-full"></div>
                     </div>
                     <div class="min-w-0">
-                        <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-none truncate">${authorName}</div>
-                        <h1 class="text-lg sm:text-xl font-black text-gray-900 dark:text-white leading-tight truncate" data-i18n="navTitle">${appTitle}</h1>
+                        <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest leading-none truncate">${authorName}</div>
+                        <h1 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight truncate" data-i18n="navTitle">${appTitle}</h1>
                     </div>
                 </div>
 
@@ -342,18 +340,18 @@ const renderCharts = () => `
 `;
 
 const renderTable = (id: string, title: string, icon: string, label: string, i18nLabel: string) => `
-    <div class="ios-card flex flex-col h-[460px]">
-        <div class="px-5 py-4 border-b border-gray-100/80 dark:border-gray-800/80 flex justify-between items-center bg-white/40 dark:bg-gray-800/40 backdrop-blur-sm">
-            <h3 class="font-bold text-gray-900 dark:text-white flex items-center gap-2 text-sm sm:text-base">
+    <div class="ios-card flex flex-col max-h-[410px]">
+        <div class="px-5 py-3.5 border-b border-slate-200/70 dark:border-slate-800/80 flex justify-between items-center bg-slate-50/60 dark:bg-white/[0.02]">
+            <h3 class="font-semibold text-slate-900 dark:text-white flex items-center gap-2 text-sm sm:text-[15px]">
                 ${icon}
                 <span data-i18n="${id}">${title}</span>
             </h3>
         </div>
         <div class="overflow-auto flex-1 custom-scrollbar relative">
-            <div class="sticky-header text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 border-b border-gray-100/80 dark:border-gray-800/80 grid grid-cols-[2.75rem_minmax(0,1fr)_7.5rem]">
-                <div class="px-3 py-2.5 text-center">#</div>
-                <div class="px-2 py-2.5" data-i18n="${i18nLabel}">${label}</div>
-                <div class="px-3 py-2.5 text-right" data-i18n="views">Views</div>
+            <div class="sticky-header text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/70 dark:border-slate-800/80 grid grid-cols-[2.75rem_minmax(0,1fr)_7.5rem]">
+                <div class="px-3 py-2 text-center">#</div>
+                <div class="px-2 py-2" data-i18n="${i18nLabel}">${label}</div>
+                <div class="px-3 py-2 text-right" data-i18n="views">Views</div>
             </div>
             <div id="${id}-list"></div>
         </div>
@@ -361,7 +359,7 @@ const renderTable = (id: string, title: string, icon: string, label: string, i18
 `;
 
 const renderDataGrid = () => `
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <div id="pagesSection">
             ${renderTable('topPages', 'Top Pages', Icons.ui.page, 'URL', 'url')}
         </div>
@@ -392,7 +390,7 @@ const renderDataGrid = () => `
             ${renderTable('topDevices', 'Devices', Icons.device.desktop, 'Device', 'device')}
         </div>
 
-        <div id="devicesSection" class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div id="devicesSection" class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
             <div>
                 ${renderTable('topOS', 'Operating Systems', Icons.ui.os, 'OS', 'os')}
             </div>
@@ -408,7 +406,7 @@ const renderFooter = (year: number, appTitle: string, authorName: string) => {
     const currentYear = new Date().getFullYear();
     const yearDisplay = year >= currentYear ? `${year}` : `${year}-${currentYear}`;
     return `
-    <footer class="mt-auto py-6 text-center text-xs sm:text-sm text-gray-400 dark:text-gray-500 transition-colors">
+    <footer class="mt-auto py-6 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400 transition-colors">
         <p>&copy; <span id="footerYear">${yearDisplay}</span> <a href="https://github.com/masterhulab/MHAnalytics" target="_blank" rel="noopener noreferrer" class="hover:text-indigo-500 transition-colors font-medium">${appTitle}</a>. Powered by <a href="https://github.com/masterhulab" target="_blank" rel="noopener noreferrer" class="hover:text-indigo-500 transition-colors font-medium">${authorName}</a>.</p>
     </footer>
     `;
@@ -421,12 +419,12 @@ const renderGlobalNoData = () => `
         </div>
         <h2 class="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mb-4" data-i18n="welcomeTitle">Welcome to Analytics</h2>
         <p class="text-base sm:text-lg text-gray-500 dark:text-gray-400 max-w-lg mx-auto mb-8" data-i18n="welcomeDesc">No data available yet. Add the tracking code to your website to get started.</p>
-        <div class="bg-gray-900 dark:bg-gray-950 rounded-2xl max-w-2xl w-full shadow-2xl border border-gray-800 overflow-hidden">
-            <div class="flex items-center justify-between px-4 py-2.5 bg-gray-800/70 border-b border-gray-800">
-                <span class="text-[11px] font-mono font-semibold text-gray-400 uppercase tracking-wider">HTML Snippet</span>
-                <button id="copyScriptBtn" type="button" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-lg text-xs font-bold transition-colors" data-i18n="copyScript">Copy Script</button>
+        <div class="bg-white/90 dark:bg-slate-950/90 rounded-2xl max-w-2xl w-full shadow-lg border border-slate-200/90 dark:border-slate-800 overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800">
+                <span class="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">HTML Snippet</span>
+                <button id="copyScriptBtn" type="button" class="bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-3 py-1 rounded-lg text-xs font-semibold transition-colors" data-i18n="copyScript">Copy Script</button>
             </div>
-            <code class="font-mono text-xs sm:text-sm text-indigo-300 block text-left overflow-x-auto p-4 whitespace-nowrap">&lt;script defer src="<span id="scriptOrigin">...</span>/tracker.js" data-endpoint="<span id="scriptEndpointOrigin">...</span>/api/event"&gt;&lt;/script&gt;</code>
+            <code class="font-mono text-xs sm:text-sm text-slate-800 dark:text-slate-200 block text-left overflow-x-auto p-4 whitespace-nowrap">&lt;script defer src="<span id="scriptOrigin">...</span>/tracker.js" data-endpoint="<span id="scriptEndpointOrigin">...</span>/api/event"&gt;&lt;/script&gt;</code>
         </div>
     </div>
 `;

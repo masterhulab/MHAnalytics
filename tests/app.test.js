@@ -448,6 +448,9 @@ describe('Auth, Admin APIs, CSV injection defense, and SSR HTML/JS', () => {
         assert.ok(dashHtml.includes('id="eventsSection"'));
         assert.ok(dashHtml.includes('id="snippetModal"'));
         assert.ok(dashHtml.includes('id="exportMenu"'));
+        assert.ok(dashHtml.includes('max-h-[410px]'));
+        assert.equal(dashHtml.includes('h-[460px]'), false);
+        assert.ok(dashHtml.includes('items-start'));
         assert.ok(dashHtml.includes('Intl.DisplayNames'));
         assert.equal(dashHtml.includes("yAxisID: 'y1'"), false);
 

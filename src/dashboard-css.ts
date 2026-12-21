@@ -4,79 +4,77 @@ export const dashboardCss = `
         .tabular-nums { font-variant-numeric: tabular-nums; }
 
         .mesh-bg {
-            background-color: #F4F5F9;
+            background-color: #F6F7FB;
             background-image:
-                radial-gradient(at 20% 10%, rgba(99, 102, 241, 0.14) 0px, transparent 50%),
-                radial-gradient(at 85% 5%, rgba(20, 184, 166, 0.12) 0px, transparent 48%),
-                radial-gradient(at 5% 65%, rgba(168, 85, 247, 0.10) 0px, transparent 48%),
-                radial-gradient(at 90% 75%, rgba(59, 130, 246, 0.10) 0px, transparent 50%);
+                radial-gradient(at 18% 8%, rgba(79, 70, 229, 0.08) 0px, transparent 52%),
+                radial-gradient(at 86% 6%, rgba(20, 184, 166, 0.07) 0px, transparent 48%),
+                radial-gradient(at 8% 72%, rgba(56, 189, 248, 0.06) 0px, transparent 50%);
             background-attachment: fixed;
             position: relative;
         }
         .dark .mesh-bg {
-            background-color: #07080D;
+            background-color: #090C12;
             background-image:
-                radial-gradient(at 25% 15%, rgba(99, 102, 241, 0.18) 0px, transparent 50%),
-                radial-gradient(at 85% 5%, rgba(20, 184, 166, 0.12) 0px, transparent 48%),
-                radial-gradient(at 10% 80%, rgba(139, 92, 246, 0.12) 0px, transparent 50%);
+                radial-gradient(at 22% 12%, rgba(99, 102, 241, 0.12) 0px, transparent 52%),
+                radial-gradient(at 84% 8%, rgba(20, 184, 166, 0.08) 0px, transparent 48%);
         }
 
         .glass-panel {
-            background: rgba(255, 255, 255, 0.78);
-            backdrop-filter: blur(22px) saturate(180%);
-            -webkit-backdrop-filter: blur(22px) saturate(180%);
-            border: 1px solid rgba(15, 23, 42, 0.07);
-            box-shadow: 0 4px 24px rgba(15, 23, 42, 0.05);
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(20px) saturate(160%);
+            -webkit-backdrop-filter: blur(20px) saturate(160%);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
         }
         .dark .glass-panel {
-            background: rgba(20, 22, 30, 0.78);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+            background: rgba(15, 19, 28, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
         }
 
         .stats-card {
-            background: rgba(255, 255, 255, 0.84);
-            backdrop-filter: blur(20px) saturate(160%);
-            -webkit-backdrop-filter: blur(20px) saturate(160%);
-            border: 1px solid rgba(15, 23, 42, 0.07);
-            border-radius: 20px;
-            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
-            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(18px) saturate(150%);
+            -webkit-backdrop-filter: blur(18px) saturate(150%);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            border-radius: 18px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -10px rgba(15, 23, 42, 0.07);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
         }
         .dark .stats-card {
-            background: rgba(24, 26, 36, 0.72);
+            background: rgba(18, 22, 32, 0.78);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
         }
         .stats-card:hover {
             transform: translateY(-2px);
-            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.07);
-            border-color: rgba(99, 102, 241, 0.26);
+            box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.10);
+            border-color: rgba(79, 70, 229, 0.22);
             background: rgba(255, 255, 255, 0.96);
         }
         .dark .stats-card:hover {
-            border-color: rgba(129, 140, 248, 0.28);
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-            background: rgba(30, 33, 46, 0.88);
+            border-color: rgba(129, 140, 248, 0.26);
+            box-shadow: 0 12px 26px rgba(0, 0, 0, 0.44);
+            background: rgba(24, 29, 42, 0.88);
         }
 
         .ios-card {
-            background: rgba(255, 255, 255, 0.84);
-            backdrop-filter: blur(20px) saturate(160%);
-            -webkit-backdrop-filter: blur(20px) saturate(160%);
-            border: 1px solid rgba(15, 23, 42, 0.07);
-            border-radius: 20px;
-            box-shadow: 0 2px 14px rgba(15, 23, 42, 0.03);
-            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(18px) saturate(150%);
+            -webkit-backdrop-filter: blur(18px) saturate(150%);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            border-radius: 18px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -10px rgba(15, 23, 42, 0.07);
+            transition: border-color 0.22s ease, box-shadow 0.22s ease;
             overflow: hidden;
         }
         .dark .ios-card {
-            background: rgba(24, 26, 36, 0.68);
+            background: rgba(18, 22, 32, 0.78);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
         }
         .ios-card:hover {
-            border-color: rgba(99, 102, 241, 0.22);
+            border-color: rgba(79, 70, 229, 0.20);
         }
         .dark .ios-card:hover {
             border-color: rgba(255, 255, 255, 0.14);
@@ -86,12 +84,12 @@ export const dashboardCss = `
             position: sticky;
             top: 0;
             z-index: 15;
-            background: rgba(248, 250, 252, 0.88);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            background: rgba(248, 250, 252, 0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
         }
         .dark .sticky-header {
-            background: rgba(24, 26, 36, 0.88);
+            background: rgba(18, 22, 32, 0.94);
         }
 
         .bar-bg {
